@@ -486,5 +486,6 @@ $RECYCLE.BIN/
 .env.*
 !.env.example
 node_modules/
-dist/
+/web/dist/
 appsettings.*.local.json
+.boost/

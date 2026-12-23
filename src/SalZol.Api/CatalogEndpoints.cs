@@ -35,7 +35,7 @@ public static class CatalogEndpoints
             foreach (var word in q.Split(' ', StringSplitOptions.RemoveEmptyEntries))
                 products = products.Where(p => EF.Functions.ILike(p.Name, "%" + Escape(word) + "%", "\\"));
 
-        var starts = Escape(q) + "%";
+        var starts = Escape(q.Split(' ')[0]) + "%";
         return products
             .Select(p => new
             {
@@ -45,7 +45,7 @@ public static class CatalogEndpoints
                 Max = db.Prices.Where(x => x.Barcode == p.Barcode).Max(x => (decimal?)x.Amount),
             })
             .Where(x => x.Min != null)
-            // Names that begin with the search come first: "milk" should find milk before milk chocolate.
+            // Names that begin with the first word come first: "milk" should find milk before milk chocolate.
             .OrderByDescending(x => EF.Functions.ILike(x.Product.Name, starts, "\\"))
             .ThenByDescending(x => x.Chains)
             .ThenBy(x => x.Product.Name).ThenBy(x => x.Product.Barcode)

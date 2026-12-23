@@ -31,6 +31,14 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.Use((context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers.ContentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+    headers.XContentTypeOptions = "nosniff";
+    headers["Referrer-Policy"] = "no-referrer"; // a basket's address is what grants access to it
+    return next();
+});
 // The built web app is served from wwwroot, so there is one origin and no CORS to configure.
 app.UseDefaultFiles();
 app.UseStaticFiles();

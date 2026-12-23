@@ -1,0 +1,25 @@
+# Runs a real import into a throwaway database. It answers two questions: have the chains changed
+# their feeds, and can the feeds be reached from outside Israel, where GitHub's runners are?
+name: Feed check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgres:17
+        env: { POSTGRES_USER: salzol, POSTGRES_PASSWORD: salzol_dev_password }
+        ports: ["5434:5432"]
+        options: --health-cmd "pg_isready -U salzol" --health-interval 2s --health-retries 20
+    env:
+      ConnectionStrings__Db: Host=127.0.0.1;Port=5434;Database=salzol;Username=salzol;Password=salzol_dev_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet tool install -g dotnet-ef --version 10.0.11
+      - run: dotnet ef database update --project src/SalZol.Api
+      - run: dotnet run --project src/SalZol.Importer

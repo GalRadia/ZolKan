@@ -72,6 +72,21 @@ public class FeedTests
         names.ShouldNotContain(n => n.Contains("תרומה") || n.Contains("גבינה צהובה"));
     }
 
+    [Theory]
+    [InlineData("---", null)]
+    [InlineData("לא ידוע", null)]
+    [InlineData("אסם", "אסם")]
+    public void Placeholder_manufacturers_are_dropped(string written, string? expected)
+    {
+        var path = Path.GetTempFileName();
+        File.WriteAllText(path, $"""
+            <Root><ChainId>1</ChainId><StoreId>2</StoreId><Items><Item><ItemCode>7290000041445</ItemCode><ItemType>1</ItemType>
+            <ItemName>x</ItemName><ManufactureName>{written}</ManufactureName><ItemPrice>5</ItemPrice></Item></Items></Root>
+            """);
+        try { FeedReader.ReadPrices(path).Prices.Single().Manufacturer.ShouldBe(expected); }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void Israeli_file_times_become_utc()
     {

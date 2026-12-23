@@ -55,7 +55,8 @@ public static class FeedReader
             var description = Text(e, "ManufactureItemDescription");
             var maker = Text(e, "ManufactureName");
             prices[barcode] = new(barcode, description?.Length > name.Length ? description : name,
-                maker == "לא ידוע" ? null : maker, decimal.Round(amount, 2));
+                maker == "לא ידוע" || maker?.Any(char.IsLetter) != true ? null : maker, // some feeds write "---"
+                 decimal.Round(amount, 2));
         });
         return new(header["chainid"], RemoteFile.TrimCode(header["storeid"]), [.. prices.Values], read, rejected);
     }
