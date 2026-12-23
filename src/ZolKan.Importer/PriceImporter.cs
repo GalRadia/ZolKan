@@ -33,7 +33,10 @@ public class PriceImporter(NpgsqlDataSource db, Action<string> log)
             // If the store list is broken, the stores we already know can still be updated.
             failures += await TrackAsync(connection, source, null, run => ImportStoresAsync(connection, source, city, run, ct), ct);
             foreach (var (id, code) in await StoresAsync(connection, source.ChainId, ct))
+            {
                 failures += await TrackAsync(connection, source, id, run => ImportPricesAsync(connection, source, id, code, run, ct), ct);
+                failures += await TrackAsync(connection, source, id, run => ImportPromosAsync(connection, source, id, code, run, ct), ct);
+            }
         }
         await PruneAsync(connection, ct);
         return failures;
@@ -56,7 +59,7 @@ public class PriceImporter(NpgsqlDataSource db, Action<string> log)
             values ($1, $2, $3, $4, now(), $5, $6, $7, $8, $9)
             """, run.ChainId, run.StoreId, run.FileName, run.StartedAt, run.Status.ToString(), run.RowsRead, run.RowsRejected, run.RowsChanged, run.Error)
             .ExecuteNonQueryAsync(ct);
-        log($"{source.ChainName} {(storeId is null ? "stores" : $"store #{storeId}")}: {run.Status}, read {run.RowsRead}, rejected {run.RowsRejected}, changed {run.RowsChanged} {run.Error}");
+        log($"{source.ChainName} {(storeId is null ? "stores" : $"store #{storeId}")}: {run.Status}, read {run.RowsRead}, rejected {run.RowsRejected}, changed {run.RowsChanged} {run.FileName} {run.Error}");
         return run.Status == ImportStatus.Failed ? 1 : 0;
     }
 
@@ -118,6 +121,65 @@ public class PriceImporter(NpgsqlDataSource db, Action<string> log)
         await Command(connection, "delete from prices p where store_id = $1 and not exists (select from staging s where s.barcode = p.barcode)", storeId)
             .ExecuteNonQueryAsync(ct);
         await Command(connection, "update stores set prices_as_of = $2 where id = $1", storeId, file.PublishedAt).ExecuteNonQueryAsync(ct);
+        await transaction.CommitAsync(ct);
+        run.Status = ImportStatus.Imported;
+    }
+
+    private static async Task ImportPromosAsync(NpgsqlConnection connection, IPriceSource source, int storeId, string code, ImportRun run, CancellationToken ct)
+    {
+        var file = await source.FindPromoFileAsync(code, ct) ?? throw new InvalidDataException("The chain published no promotion file for this store.");
+        run.FileName = file.Name;
+        var asOf = await Command(connection, "select promos_as_of from stores where id = $1", storeId).ExecuteScalarAsync(ct);
+        if (asOf is DateTime current && file.PublishedAt.UtcDateTime <= current)
+        {
+            run.Status = ImportStatus.Unchanged;
+            return;
+        }
+
+        var feed = await FetchAsync(source, file, FeedReader.ReadPromos, ct);
+        run.RowsRead = feed.RowsRead;
+        if (feed.ChainId != source.ChainId || feed.StoreCode != code)
+            throw new InvalidDataException($"The file belongs to chain {feed.ChainId}, store {feed.StoreCode}.");
+        if (feed.RowsRead == 0) throw new InvalidDataException("The file holds no promotions.");
+
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await Command(connection, """
+            create temp table promo_staging (code text, description text, quantity int, amount numeric(10,2), max_uses int,
+                starts_at timestamptz, ends_at timestamptz, barcode text) on commit drop
+            """).ExecuteNonQueryAsync(ct);
+        await using (var copy = await connection.BeginBinaryImportAsync("copy promo_staging from stdin (format binary)", ct))
+        {
+            foreach (var item in feed.Items)
+            {
+                await copy.StartRowAsync(ct);
+                await copy.WriteAsync(item.Code, ct);
+                await copy.WriteAsync(item.Description, ct);
+                await copy.WriteAsync(item.Quantity, ct);
+                await copy.WriteAsync(item.Amount, NpgsqlDbType.Numeric, ct);
+                if (item.MaxUses is { } uses) await copy.WriteAsync(uses, ct); else await copy.WriteNullAsync(ct);
+                await copy.WriteAsync(item.StartsAt, NpgsqlDbType.TimestampTz, ct);
+                await copy.WriteAsync(item.EndsAt, NpgsqlDbType.TimestampTz, ct);
+                await copy.WriteAsync(item.Barcode, ct);
+            }
+            await copy.CompleteAsync(ct);
+        }
+        // A "deal" at under a fifth of the shelf price is far more likely to be a typing error.
+        await Command(connection, """
+            delete from promo_staging s where max_uses = 0 or not exists (
+                select from prices p where p.store_id = $1 and p.barcode = s.barcode
+                and s.amount < p.amount * s.quantity and s.amount >= p.amount * s.quantity / 5)
+            """, storeId).ExecuteNonQueryAsync(ct);
+        await Command(connection, "delete from promotions where store_id = $1", storeId).ExecuteNonQueryAsync(ct);
+        run.RowsChanged = await Command(connection, """
+            insert into promotions (store_id, code, description, quantity, amount, max_uses, starts_at, ends_at)
+            select distinct on (code, quantity, amount) $1, code, description, quantity, amount, max_uses, starts_at, ends_at
+            from promo_staging order by code, quantity, amount, ends_at
+            """, storeId).ExecuteNonQueryAsync(ct);
+        await Command(connection, """
+            insert into promotion_items (promotion_id, barcode) select distinct p.id, s.barcode
+            from promo_staging s join promotions p on p.store_id = $1 and (p.code, p.quantity, p.amount) = (s.code, s.quantity, s.amount)
+            """, storeId).ExecuteNonQueryAsync(ct);
+        await Command(connection, "update stores set promos_as_of = $2 where id = $1", storeId, file.PublishedAt).ExecuteNonQueryAsync(ct);
         await transaction.CommitAsync(ct);
         run.Status = ImportStatus.Imported;
     }

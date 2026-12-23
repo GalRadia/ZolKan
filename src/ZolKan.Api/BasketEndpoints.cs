@@ -8,10 +8,12 @@ using ZolKan.Core;
 namespace ZolKan.Api;
 
 public record BasketCreatedDto(string Id, string EditToken);
-public record BasketItemDto(string Barcode, string Name, string? Manufacturer, int Quantity);
+public record BasketItemDto(string Barcode, string Name, string? Manufacturer, string? ImageUrl, int Quantity);
 public record QuantityDto(int Quantity);
-/// <param name="Prices">The price of one unit, by barcode, for the items this store sells.</param>
-public record ComparisonDto(StoreDto Store, int Rank, decimal Total, IReadOnlyList<string> Missing, IReadOnlyDictionary<string, decimal> Prices);
+/// <param name="Total">After promotions.</param>
+/// <param name="Prices">The shelf price of one unit, by barcode, for the items this store sells.</param>
+public record ComparisonDto(StoreDto Store, int Rank, decimal Total, IReadOnlyList<string> Missing,
+    IReadOnlyDictionary<string, decimal> Prices, IReadOnlyList<AppliedPromo> Promos);
 
 public static class BasketEndpoints
 {
@@ -42,7 +44,7 @@ public static class BasketEndpoints
         if (!await db.Baskets.AnyAsync(b => b.Id == id)) return Results.NotFound();
         return Results.Ok(await db.BasketItems.Where(i => i.BasketId == id)
             .OrderBy(i => i.Product.Name).ThenBy(i => i.Barcode)
-            .Select(i => new BasketItemDto(i.Barcode, i.Product.Name, i.Product.Manufacturer, i.Quantity))
+            .Select(i => new BasketItemDto(i.Barcode, i.Product.Name, i.Product.Manufacturer, i.Product.ImageUrl, i.Quantity))
             .ToListAsync());
     }
 
@@ -54,15 +56,23 @@ public static class BasketEndpoints
 
         // shortcut: a closed store keeps its last prices and stays ranked, hide by age once one closes
         var stores = await db.Stores.Where(s => s.PricesAsOf != null)
-            .Select(s => new StoreDto(s.Id, s.Chain.Name, s.Name, s.Address, s.PricesAsOf)).ToDictionaryAsync(s => s.Id);
+            .Select(s => new StoreDto(s.Id, s.Chain.Name, s.Name, s.Address, s.PricesAsOf, s.PromosAsOf)).ToDictionaryAsync(s => s.Id);
         var barcodes = lines.Select(l => l.Barcode).ToList();
         var prices = await db.Prices.Where(p => barcodes.Contains(p.Barcode))
             .Select(p => new StorePrice(p.StoreId, p.Barcode, p.Amount)).ToListAsync();
 
+        var now = DateTimeOffset.UtcNow;
+        var promos = (await db.PromotionItems
+                .Where(i => barcodes.Contains(i.Barcode) && i.Promotion.StartsAt <= now && i.Promotion.EndsAt > now)
+                .Select(i => new { i.Promotion, i.Barcode }).AsNoTracking().ToListAsync())
+            .GroupBy(i => i.Promotion.Id, (id, items) => (items.First().Promotion, Barcodes: items.Select(i => i.Barcode).ToList()))
+            .Select(g => new StorePromo(g.Promotion.StoreId, g.Promotion.Id, g.Promotion.Description, g.Promotion.Quantity,
+                g.Promotion.Amount, g.Promotion.MaxUses, g.Barcodes));
+
         var byStore = prices.ToLookup(p => p.StoreId);
-        return Results.Ok(BasketComparer.Compare(lines, stores.Keys, prices)
+        return Results.Ok(BasketComparer.Compare(lines, stores.Keys, prices, promos)
             .Select(t => new ComparisonDto(stores[t.StoreId], t.Rank, t.Total, t.Missing,
-                byStore[t.StoreId].ToDictionary(p => p.Barcode, p => p.Amount))));
+                byStore[t.StoreId].ToDictionary(p => p.Barcode, p => p.Amount), t.Promos)));
     }
 
     private static async Task<IResult> PutItemAsync(string id, string barcode, QuantityDto body,

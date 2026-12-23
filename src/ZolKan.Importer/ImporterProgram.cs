@@ -20,5 +20,12 @@ IPriceSource[] sources =
 ];
 
 await using var db = NpgsqlDataSource.Create(connectionString);
+if (args is ["photos"])
+{
+    var http = NewClient();
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("supermarket-basket-photos/1.0");
+    await new PhotoImporter(db, Console.WriteLine).RunAsync(http, stop.Token);
+    return 0;
+}
 var failures = await new PriceImporter(db, Console.WriteLine).RunAsync(sources, City.BatYam, stop.Token);
 return failures == 0 ? 0 : 1; // a non-zero exit is what makes a scheduled job show up as failed

@@ -17,6 +17,7 @@ public class Store
     public string? Address { get; set; }
     public required string City { get; set; }
     public DateTimeOffset? PricesAsOf { get; set; }
+    public DateTimeOffset? PromosAsOf { get; set; }
 }
 
 public class Product
@@ -25,6 +26,10 @@ public class Product
     public required string Barcode { get; set; }
     public required string Name { get; set; }
     public string? Manufacturer { get; set; }
+    /// <summary>Filled in by the database: name and manufacturer without quotes or punctuation, so קוטג' finds קוטג.</summary>
+    public string SearchText { get; private set; } = null!;
+    /// <summary>A photo hosted by Open Food Facts or one of its sister sites.</summary>
+    public string? ImageUrl { get; set; }
 }
 
 public class Price
@@ -33,6 +38,29 @@ public class Price
     public Store Store { get; set; } = null!;
     public required string Barcode { get; set; }
     public decimal Amount { get; set; }
+}
+
+/// <summary>"Buy Quantity of these items, in any mix, for Amount", open to every customer of one store.</summary>
+public class Promotion
+{
+    public long Id { get; set; }
+    public int StoreId { get; set; }
+    /// <summary>The chain's own number. One number can hold several deals.</summary>
+    public required string Code { get; set; }
+    public required string Description { get; set; }
+    public int Quantity { get; set; }
+    public decimal Amount { get; set; }
+    /// <summary>How many times one purchase can use it. Null means no limit.</summary>
+    public int? MaxUses { get; set; }
+    public DateTimeOffset StartsAt { get; set; }
+    public DateTimeOffset EndsAt { get; set; }
+}
+
+public class PromotionItem
+{
+    public long PromotionId { get; set; }
+    public Promotion Promotion { get; set; } = null!;
+    public required string Barcode { get; set; }
 }
 
 public class PriceChange

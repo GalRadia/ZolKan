@@ -1,0 +1,19 @@
+# Looks for product photos in the Open Food Facts files once a week. They are over 1 GB, so this takes a few minutes.
+name: Product photos
+on:
+  schedule:
+    - cron: "29 2 * * 6"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ConnectionStrings__Db: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet run --project src/ZolKan.Importer -- photos

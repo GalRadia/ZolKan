@@ -9,6 +9,7 @@ public interface IPriceSource
     string ChainName { get; }
     Task<RemoteFile?> FindStoresFileAsync(CancellationToken ct);
     Task<RemoteFile?> FindPriceFileAsync(string storeCode, CancellationToken ct);
+    Task<RemoteFile?> FindPromoFileAsync(string storeCode, CancellationToken ct);
     Task DownloadAsync(RemoteFile file, string path, CancellationToken ct);
 }
 
@@ -30,10 +31,11 @@ public record RemoteFile(string Name, Uri Url)
     {
         get
         {
-            var local = DateTime.ParseExact(Stamp, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-            return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, Israel), TimeSpan.Zero);
+            return FromIsraelTime(DateTime.ParseExact(Stamp, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
         }
     }
+
+    public static DateTimeOffset FromIsraelTime(DateTime local) => new(TimeZoneInfo.ConvertTimeToUtc(local, Israel), TimeSpan.Zero);
 
     public static string TrimCode(string code) => code.Trim().TrimStart('0');
 }

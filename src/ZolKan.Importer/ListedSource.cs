@@ -13,6 +13,7 @@ public abstract class ListedSource(HttpClient http, string chainId, string chain
 
     public Task<RemoteFile?> FindStoresFileAsync(CancellationToken ct) => LatestAsync("Stores", null, ct);
     public Task<RemoteFile?> FindPriceFileAsync(string storeCode, CancellationToken ct) => LatestAsync("PriceFull", storeCode, ct);
+    public Task<RemoteFile?> FindPromoFileAsync(string storeCode, CancellationToken ct) => LatestAsync("PromoFull", storeCode, ct);
     public Task DownloadAsync(RemoteFile file, string path, CancellationToken ct) => Http.DownloadAsync(http, file.Url, path, ct);
 
     private async Task<RemoteFile?> LatestAsync(string kind, string? storeCode, CancellationToken ct) => (_files ??= await ListAsync(ct))

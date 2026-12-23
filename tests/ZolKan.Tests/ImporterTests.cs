@@ -123,6 +123,38 @@ public class ImporterTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Promotions_are_replaced_not_piled_up()
+    {
+        await ImportAsync(FixtureSource.Shufersal());
+        var nextDay = FixtureSource.Shufersal();
+        nextDay.Date = "20261224";
+        await ImportAsync(nextDay);
+
+        await using var db = _database.Open();
+        (await db.PromotionItems.Where(i => i.Barcode == "7290000060217").Select(i => new { i.Promotion.Quantity, i.Promotion.Amount }).SingleAsync())
+            .ShouldBe(new { Quantity = 4, Amount = 22m });
+        (await db.Stores.SingleAsync()).PromosAsOf.ShouldBe(new DateTimeOffset(2026, 12, 24, 1, 0, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task Photos_are_updated_removed_and_protected_from_a_short_file()
+    {
+        await ImportAsync(FixtureSource.Shufersal());
+        await using var source = NpgsqlDataSource.Create(_database.ConnectionString);
+        await using var connection = await source.OpenConnectionAsync();
+        await PhotoImporter.SaveAsync(connection, new Dictionary<string, string> { ["7290000041445"] = "a", ["7290000060217"] = "b", ["7290000060248"] = "c" }, default);
+        await PhotoImporter.SaveAsync(connection, new Dictionary<string, string> { ["7290000041445"] = "a2", ["unknown"] = "x" }, default);
+        await Should.ThrowAsync<InvalidDataException>(async () =>
+        {
+            await PhotoImporter.SaveAsync(connection, new Dictionary<string, string> { ["7290000060217"] = "b", ["7290000060248"] = "c" }, default);
+            await PhotoImporter.SaveAsync(connection, new Dictionary<string, string>(), default);
+        });
+
+        await using var db = _database.Open();
+        (await db.Products.Where(p => p.ImageUrl != null).OrderBy(p => p.ImageUrl).Select(p => p.ImageUrl).ToListAsync()).ShouldBe(["b", "c"]);
+    }
+
+    [Fact]
     public async Task Known_stores_still_update_when_the_store_list_is_down()
     {
         await ImportAsync(FixtureSource.Shufersal());

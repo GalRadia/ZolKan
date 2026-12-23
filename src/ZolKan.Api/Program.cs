@@ -27,6 +27,8 @@ builder.Services.AddRateLimiter(o =>
             _ => new() { PermitLimit = perMinute, Window = TimeSpan.FromMinutes(1) });
 });
 
+var photoSites = string.Join(' ', PhotoSites.Hosts.Select(h => "https://" + h));
+
 var app = builder.Build();
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
@@ -34,7 +36,7 @@ app.UseStatusCodePages();
 app.Use((context, next) =>
 {
     var headers = context.Response.Headers;
-    headers.ContentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+    headers.ContentSecurityPolicy = $"default-src 'self'; img-src 'self' {photoSites}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
     headers.XContentTypeOptions = "nosniff";
     headers["Referrer-Policy"] = "no-referrer"; // a basket's address is what grants access to it
     return next();

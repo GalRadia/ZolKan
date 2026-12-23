@@ -9,6 +9,8 @@ public class ZolKanDb(DbContextOptions<ZolKanDb> options) : DbContext(options)
     public DbSet<Store> Stores => Set<Store>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Price> Prices => Set<Price>();
+    public DbSet<Promotion> Promotions => Set<Promotion>();
+    public DbSet<PromotionItem> PromotionItems => Set<PromotionItem>();
     public DbSet<PriceChange> PriceChanges => Set<PriceChange>();
     public DbSet<ImportRun> ImportRuns => Set<ImportRun>();
     public DbSet<Basket> Baskets => Set<Basket>();
@@ -16,14 +18,16 @@ public class ZolKanDb(DbContextOptions<ZolKanDb> options) : DbContext(options)
 
     protected override void OnModelCreating(ModelBuilder model)
     {
-        model.HasPostgresExtension("pg_trgm");
+        model.HasPostgresExtension("pg_trgm"); // fast search inside names
+        model.HasPostgresExtension("fuzzystrmatch"); // spelling correction
 
         model.Entity<Store>().HasIndex(s => new { s.ChainId, s.Code }).IsUnique();
 
         model.Entity<Product>(e =>
         {
             e.HasKey(p => p.Barcode);
-            e.HasIndex(p => p.Name).HasMethod("gin").HasOperators("gin_trgm_ops");
+            e.Property(p => p.SearchText).HasComputedColumnSql("search_text(name || ' ' || coalesce(manufacturer, ''))", stored: true);
+            e.HasIndex(p => p.SearchText).HasMethod("gin").HasOperators("gin_trgm_ops");
         });
 
         model.Entity<Price>(e =>
@@ -32,6 +36,20 @@ public class ZolKanDb(DbContextOptions<ZolKanDb> options) : DbContext(options)
             e.HasIndex(p => p.Barcode);
             e.HasOne<Product>().WithMany().HasForeignKey(p => p.Barcode);
             e.Property(p => p.Amount).HasPrecision(10, 2);
+        });
+
+        model.Entity<Promotion>(e =>
+        {
+            e.HasIndex(p => p.StoreId);
+            e.HasOne<Store>().WithMany().HasForeignKey(p => p.StoreId);
+            e.Property(p => p.Amount).HasPrecision(10, 2);
+        });
+
+        model.Entity<PromotionItem>(e =>
+        {
+            e.HasKey(i => new { i.PromotionId, i.Barcode });
+            e.HasIndex(i => i.Barcode);
+            e.HasOne<Product>().WithMany().HasForeignKey(i => i.Barcode);
         });
 
         model.Entity<PriceChange>(e =>

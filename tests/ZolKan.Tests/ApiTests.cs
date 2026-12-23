@@ -13,28 +13,29 @@ public class ApiTests : IClassFixture<ApiTests.Server>
 {
     private const string Cottage = "7290000041445";
     private readonly HttpClient _http;
+    private readonly Server _server;
 
-    public ApiTests(Server server) => _http = server.Factory.CreateClient();
+    public ApiTests(Server server) => (_server, _http) = (server, server.Factory.CreateClient());
 
     public class Server : IAsyncLifetime
     {
-        private readonly TestDatabase _database = new();
+        public TestDatabase Database { get; } = new();
         public WebApplicationFactory<Program> Factory { get; private set; } = null!;
 
         public async Task InitializeAsync()
         {
-            await _database.InitializeAsync();
-            await using (var db = NpgsqlDataSource.Create(_database.ConnectionString))
+            await Database.InitializeAsync();
+            await using (var db = NpgsqlDataSource.Create(Database.ConnectionString))
                 await new PriceImporter(db, _ => { }).RunAsync(
                     [FixtureSource.Shufersal(), FixtureSource.Yochananof(), FixtureSource.TivTaam()], City.BatYam, default);
-            Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("ConnectionStrings:Db", _database.ConnectionString));
+            Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("ConnectionStrings:Db", Database.ConnectionString));
         }
 
         public async Task DisposeAsync()
         {
             await Factory.DisposeAsync();
             NpgsqlConnection.ClearAllPools();
-            await _database.DisposeAsync();
+            await Database.DisposeAsync();
         }
     }
 
@@ -51,11 +52,44 @@ public class ApiTests : IClassFixture<ApiTests.Server>
     [Fact]
     public async Task Searches_hebrew_names_and_barcodes()
     {
-        var byName = await _http.GetFromJsonAsync<List<ProductDto>>("/api/products?q=" + Uri.EscapeDataString("קוטג 250"));
-        byName!.ShouldContain(p => p.Barcode == Cottage && p.Chains == 3 && p.MinPrice == 5.90m && p.MaxPrice == 6.10m);
-        (await _http.GetFromJsonAsync<List<ProductDto>>("/api/products?q=" + Cottage))!.Count.ShouldBe(1);
-        (await _http.GetFromJsonAsync<List<ProductDto>>("/api/products?q=%25%25"))!.ShouldBeEmpty(); // % is text, not a wildcard
+        (await SearchAsync("קוטג 250")).Products.ShouldContain(p => p.Barcode == Cottage && p.Chains == 3 && p.MinPrice == 5.90m && p.MaxPrice == 6.10m);
+        (await SearchAsync(Cottage)).Products.Count.ShouldBe(1);
+        (await SearchAsync("%%")).Products.ShouldBeEmpty(); // % is text, not a wildcard
+        (await SearchAsync("()")).Products.ShouldBeEmpty();
         (await _http.GetAsync("/api/products?q=a")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    private async Task<SearchDto> SearchAsync(string q) => (await _http.GetFromJsonAsync<SearchDto>("/api/products?q=" + Uri.EscapeDataString(q)))!;
+
+    [Fact]
+    public async Task Finds_products_despite_punctuation_and_typos()
+    {
+        var apostrophe = await SearchAsync("קוטג'"); // names are written without it
+        apostrophe.Corrected.ShouldBeNull();
+        apostrophe.Products.ShouldContain(p => p.Barcode == Cottage);
+
+        await using (var db = _server.Database.Open()) // a common word needs ten uses
+        {
+            for (var i = 0; i < 10; i++) db.Products.Add(new() { Barcode = $"pasta{i}", Name = "פסטה" });
+            await db.SaveChangesAsync();
+        }
+        var typo = await SearchAsync("פסתה");
+        typo.Corrected.ShouldBe("פסטה");
+        typo.Products.ShouldContain(p => p.Barcode == "7290000060217");
+    }
+
+    [Fact]
+    public async Task Counts_promotions_in_the_total()
+    {
+        var basket = await CreateAsync();
+        await PutAsync(basket.Id, basket.EditToken, "7290000060217", 1);
+        await PutAsync(basket.Id, basket.EditToken, "7290000060248", 2);
+
+        // Three packs of pasta: 6.50 each at Yochananof with 2 for 11, and 5.90 at Shufersal, where the deal needs 4.
+        var result = (await _http.GetFromJsonAsync<List<ComparisonDto>>($"/api/baskets/{basket.Id}/comparison"))!;
+        result.Select(r => (r.Store.Chain, r.Total)).ShouldBe([("yochananof", 17.50m), ("shufersal", 17.70m), ("tivtaam", 19.50m)]);
+        result[0].Promos.Single().ShouldBe(new("פסטה אסם", 2, 11.00m, 1, 2.00m));
+        result[0].Prices["7290000060217"].ShouldBe(6.50m); // the shelf price stays visible
     }
 
     [Fact]

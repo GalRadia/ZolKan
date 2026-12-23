@@ -2,7 +2,8 @@ namespace ZolKan.Core;
 
 public record BasketLine(string Barcode, int Quantity);
 public record StorePrice(int StoreId, string Barcode, decimal Amount);
-public record StoreTotal(int StoreId, int Rank, decimal Total, IReadOnlyList<string> Missing);
+/// <param name="Total">What the items sold here cost, after <paramref name="Promos"/>.</param>
+public record StoreTotal(int StoreId, int Rank, decimal Total, IReadOnlyList<string> Missing, IReadOnlyList<AppliedPromo> Promos);
 
 public static class BasketComparer
 {
@@ -11,14 +12,18 @@ public static class BasketComparer
     /// otherwise look cheapest. Stores that tie on both share a rank.
     /// </summary>
     public static IReadOnlyList<StoreTotal> Compare(
-        IReadOnlyCollection<BasketLine> basket, IEnumerable<int> storeIds, IEnumerable<StorePrice> prices)
+        IReadOnlyCollection<BasketLine> basket, IEnumerable<int> storeIds, IEnumerable<StorePrice> prices,
+        IEnumerable<StorePromo> promos)
     {
         var amounts = prices.ToDictionary(p => (p.StoreId, p.Barcode), p => p.Amount);
+        var promosByStore = promos.ToLookup(p => p.StoreId);
         var totals = storeIds.Select(id =>
         {
             var missing = basket.Where(l => !amounts.ContainsKey((id, l.Barcode))).Select(l => l.Barcode).ToList();
-            var total = basket.Sum(l => amounts.GetValueOrDefault((id, l.Barcode)) * l.Quantity);
-            return new StoreTotal(id, 0, total, missing);
+            var sold = basket.Where(l => amounts.ContainsKey((id, l.Barcode)))
+                .Select(l => new PricedLine(l.Barcode, l.Quantity, amounts[(id, l.Barcode)])).ToList();
+            var applied = PromotionMatcher.Apply(sold, [.. promosByStore[id]]);
+            return new StoreTotal(id, 0, sold.Sum(l => l.Price * l.Quantity) - applied.Sum(p => p.Saving), missing, applied);
         }).ToList();
 
         return totals

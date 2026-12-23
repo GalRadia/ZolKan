@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, ApiError, type BasketItem, type Product, type StoreTotal } from './api'
+import { api, ApiError, type BasketItem, type Product, type SearchResult, type StoreTotal } from './api'
 import { loadOwn, makeLink, parseLink, saveOwn, type BasketRef } from './basketLink'
 
 const MAX_QUANTITY = 99
+const STAPLES = ['חלב', 'ביצים', 'לחם', 'גבינה', 'יוגורט', 'קפה', 'אורז', 'פסטה', 'טונה', 'שמן', 'מים', 'נייר טואלט']
 
 export function App() {
   const [linked, setLinked] = useState(() => parseLink(location.hash))
@@ -29,7 +30,8 @@ export function App() {
       {/* The key resets the page when another basket's link is opened. */}
       <BasketPage key={linked?.id ?? 'own'} basket={basket} isLinked={linked !== null} onCreate={keep} onGone={() => keep(null)} />
       <footer>
-        המחירים מגיעים מהקבצים שהרשתות מחויבות לפרסם. מבצעים ומוצרים במשקל לא נכללים. המחיר הקובע הוא המחיר בחנות.
+        <p>המחירים והמבצעים מגיעים מהקבצים שהרשתות מחויבות לפרסם. נכללים רק מבצעים שפתוחים לכל הלקוחות, בלי מועדונים וקופונים. מוצרים במשקל לא נכללים. המחיר הקובע הוא המחיר בחנות.</p>
+        <p>תמונות המוצרים: <a href="https://openfoodfacts.org" rel="noreferrer">Open Food Facts</a>, ברישיון <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.he" rel="noreferrer">CC BY-SA</a>. מתנדבים צילמו אותן, והאריזה בחנות יכולה להיראות אחרת.</p>
       </footer>
     </>
   )
@@ -90,14 +92,14 @@ function BasketPage({ basket, isLinked, onCreate, onGone }: PageProps) {
     if (current.current) enqueue(async () => {})
   }, [])
 
-  function setQuantity(product: { barcode: string; name: string; manufacturer: string | null }, quantity: number) {
+  function setQuantity(product: Omit<BasketItem, 'quantity'>, quantity: number) {
     setItems((list) => {
       const rest = (list ?? []).filter((i) => i.barcode !== product.barcode)
       if (quantity === 0) return rest
       const existing = list?.some((i) => i.barcode === product.barcode)
       return existing
         ? list!.map((i) => (i.barcode === product.barcode ? { ...i, quantity } : i))
-        : [...rest, { barcode: product.barcode, name: product.name, manufacturer: product.manufacturer, quantity }]
+        : [...rest, { barcode: product.barcode, name: product.name, manufacturer: product.manufacturer, imageUrl: product.imageUrl, quantity }]
     })
     enqueue(async () => {
       if (!current.current) {
@@ -128,6 +130,7 @@ function BasketPage({ basket, isLinked, onCreate, onGone }: PageProps) {
           <ul className="items">
             {items.map((item) => (
               <li key={item.barcode}>
+                <Photo url={item.imageUrl} />
                 <span className="name">{item.name}{item.manufacturer && <small>{item.manufacturer}</small>}</span>
                 {canEdit ? <Stepper item={item} onChange={(q) => setQuantity(item, q)} /> : <span className="count">{item.quantity} יח׳</span>}
               </li>
@@ -143,19 +146,20 @@ function BasketPage({ basket, isLinked, onCreate, onGone }: PageProps) {
 
 function Search({ quantities, onAdd }: { quantities: Map<string, number>; onAdd: (p: Product) => void }) {
   const [text, setText] = useState('')
-  const [results, setResults] = useState<Product[] | null>(null)
+  const [result, setResult] = useState<SearchResult | null>(null)
   const [failed, setFailed] = useState(false)
   const query = text.trim()
+  const products = failed ? [] : (result?.products ?? [])
 
   useEffect(() => {
     setFailed(false)
     if (query.length < 2) {
-      setResults(null)
+      setResult(null)
       return
     }
     const abort = new AbortController()
     const timer = setTimeout(() => {
-      api.search(query, abort.signal).then(setResults, () => {
+      api.search(query, abort.signal).then(setResult, () => {
         if (!abort.signal.aborted) setFailed(true)
       })
     }, 200)
@@ -169,18 +173,25 @@ function Search({ quantities, onAdd }: { quantities: Map<string, number>; onAdd:
     <search>
       <label htmlFor="q">מה צריך לקנות?</label>
       <input id="q" type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="חלב 3%, פסטה, או ברקוד" autoComplete="off" maxLength={100} />
-      <p role="status" className={results?.length === 0 || failed ? 'note' : 'hidden'}>
-        {failed ? 'החיפוש נכשל. נסו שוב בעוד רגע.' : results?.length === 0 ? 'לא נמצא מוצר כזה. נסו מילה אחת, בלי גודל או מותג.' : results ? `${results.length} תוצאות` : ''}
+      {query === '' && <Words label="חיפושים נפוצים" words={STAPLES} onPick={setText} />}
+      {!failed && result && result.narrow.length > 0 && <Words label="לדייק את החיפוש" words={result.narrow} onPick={(w) => setText(`${query} ${w}`)} />}
+      <p role="status" className={failed || result?.corrected || result?.products.length === 0 ? 'note' : 'hidden'}>
+        {failed ? 'החיפוש נכשל. נסו שוב בעוד רגע.'
+          : result?.products.length === 0 ? 'לא נמצא מוצר כזה. נסו מילה אחת, בלי גודל או מותג.'
+          : result?.corrected ? `מוצגות תוצאות עבור „${result.corrected}”`
+          : result ? `${result.products.length} תוצאות` : ''}
       </p>
-      {results && results.length > 0 && !failed && (
+      {products.length > 0 && (
         <ul className="results">
-          {results.map((p) => (
+          {products.map((p) => (
             <li key={p.barcode}>
               <button type="button" onClick={() => onAdd(p)}>
-                <span className="name">{p.name}{p.manufacturer && <small>{p.manufacturer}</small>}</span>
-                <span className="range">
-                  <bdi>{shekels(p.minPrice)}{p.maxPrice > p.minPrice && ` עד ${shekels(p.maxPrice)}`}</bdi>
-                  <small>{p.chains === 1 ? 'רשת אחת בלבד' : `${p.chains} רשתות`}</small>
+                <Photo url={p.imageUrl} />
+                <span className="name">
+                  {p.name}
+                  <small>
+                    <bdi>{shekels(p.minPrice)}</bdi>{p.maxPrice > p.minPrice && <> עד <bdi>{shekels(p.maxPrice)}</bdi></>}, {p.chains === 1 ? 'רק ברשת אחת' : `ב־${p.chains} רשתות`}
+                  </small>
                 </span>
                 <span className="add">{quantities.has(p.barcode) ? `בסל: ${quantities.get(p.barcode)}` : 'הוספה'}</span>
               </button>
@@ -190,6 +201,20 @@ function Search({ quantities, onAdd }: { quantities: Map<string, number>; onAdd:
       )}
     </search>
   )
+}
+
+function Words({ label, words, onPick }: { label: string; words: string[]; onPick: (word: string) => void }) {
+  return (
+    <ul className="words" aria-label={label}>
+      {words.map((w) => <li key={w}><button type="button" onClick={() => onPick(w)}>{w}</button></li>)}
+    </ul>
+  )
+}
+
+/** Two in three products have no photo, so the empty frame keeps the names lined up. */
+function Photo({ url }: { url: string | null }) {
+  const [broken, setBroken] = useState(false)
+  return <span className="photo">{url && !broken && <img src={url} alt="" loading="lazy" onError={() => setBroken(true)} />}</span>
 }
 
 function Stepper({ item, onChange }: { item: BasketItem; onChange: (quantity: number) => void }) {
@@ -231,7 +256,7 @@ function Shelf({ totals, items }: { totals: StoreTotal[]; items: BasketItem[] })
         <p className="note">מחיר הסל בכל סופר יופיע כאן.</p>
       ) : (
         <ol className="tags">
-          {totals.map(({ store, rank, total, missing, prices }) => (
+          {totals.map(({ store, rank, total, missing, prices, promos }) => (
             <li key={store.id} className={rank === 1 && missing.length === 0 ? 'tag best' : 'tag'}>
               <div className="tag-head">
                 <div>
@@ -241,6 +266,7 @@ function Shelf({ totals, items }: { totals: StoreTotal[]; items: BasketItem[] })
                     <p className="missing">{missing.length === items.length ? 'אף מוצר מהסל לא נמכר כאן' : missing.length === 1 ? 'חסר מוצר אחד' : `חסרים ${missing.length} מוצרים`}</p>
                   )}
                   {rank === 1 && missing.length === 0 && <p className="verdict">הסל המלא הכי זול</p>}
+                  {promos.length > 0 && <p>כולל מבצעים שחוסכים <bdi>{shekels(promos.reduce((sum, p) => sum + p.saving, 0))}</bdi></p>}
                   <small>מחירים מ־{when(store.pricesAsOf)}</small>
                 </div>
                 {missing.length < items.length && <Price amount={total} />}
@@ -250,6 +276,15 @@ function Shelf({ totals, items }: { totals: StoreTotal[]; items: BasketItem[] })
                   <summary>מחיר של כל מוצר</summary>
                   <ul className="lines">
                     {items.map((item) => <Line key={item.barcode} item={item} price={prices[item.barcode]} />)}
+                    {promos.map((p, i) => (
+                      <li key={i} className="promo">
+                        <span className="name">
+                          {p.quantity === 1 ? 'מבצע: ' : `מבצע: ${p.quantity} ב־`}<bdi>{shekels(p.amount)}</bdi>{p.times > 1 && `, ${p.times} פעמים`}
+                          <small>{p.description}</small>
+                        </span>
+                        <span className="line-price"><bdi>{shekels(-p.saving)}</bdi></span>
+                      </li>
+                    ))}
                   </ul>
                 </details>
               )}
@@ -288,6 +323,6 @@ function Price({ amount }: { amount: number }) {
   )
 }
 
-const shekels = (amount: number) => `₪${amount.toFixed(2)}`
+const shekels = (amount: number) => `${amount < 0 ? '−' : ''}₪${Math.abs(amount).toFixed(2)}`
 const when = (iso: string) =>
   new Date(iso).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })

@@ -23,6 +23,9 @@ public class FixtureSource(string chainId, string name, string storeCode) : IPri
     public Task<RemoteFile?> FindPriceFileAsync(string code, CancellationToken ct) =>
         Task.FromResult<RemoteFile?>(File($"PriceFull{chainId}-000-{storeCode}-{Date}-030000.gz", PriceFixture));
 
+    public Task<RemoteFile?> FindPromoFileAsync(string code, CancellationToken ct) =>
+        Task.FromResult<RemoteFile?>(File($"PromoFull{chainId}-000-{storeCode}-{Date}-030000.gz", $"{name}-promos.xml.gz"));
+
     public Task DownloadAsync(RemoteFile file, string path, CancellationToken ct)
     {
         System.IO.File.Copy(file.Url.LocalPath, path, overwrite: true);

@@ -15,6 +15,9 @@ public partial class ShufersalSource(HttpClient http) : IPriceSource
     public Task<RemoteFile?> FindPriceFileAsync(string storeCode, CancellationToken ct) =>
         LatestAsync($"{Listing}?catID=2&storeId={Uri.EscapeDataString(storeCode)}", storeCode, ct);
 
+    public Task<RemoteFile?> FindPromoFileAsync(string storeCode, CancellationToken ct) =>
+        LatestAsync($"{Listing}?catID=4&storeId={Uri.EscapeDataString(storeCode)}", storeCode, ct);
+
     // The links carry a signature that expires within the hour, so they are used straight away.
     public Task DownloadAsync(RemoteFile file, string path, CancellationToken ct) => Http.DownloadAsync(http, file.Url, path, ct);
 
