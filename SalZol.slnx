@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SalZol.Api/SalZol.Api.csproj" />
+    <Project Path="src/SalZol.Core/SalZol.Core.csproj" />
+    <Project Path="src/SalZol.Importer/SalZol.Importer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SalZol.Tests/SalZol.Tests.csproj" />
+  </Folder>
+</Solution>

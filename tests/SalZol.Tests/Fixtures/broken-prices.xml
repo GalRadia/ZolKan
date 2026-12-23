@@ -1,0 +1,145 @@
+﻿<Root>
+  <ChainID>7290027600007</ChainID>
+  <SubChainID>002</SubChainID>
+  <StoreID>124</StoreID>
+  <BikoretNo>9</BikoretNo>
+  <Items>
+    <Item>
+      <PriceUpdateTime>2025-07-15T06:44:00</PriceUpdateTime>
+      <ItemCode>7290000041445</ItemCode>
+      <LastSaleDateTime>2026-12-22T20:25:32</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>גבינת קוטג%5מהדרין250גר</ItemName>
+      <ManufactureName>מחלבת אלון תבור</ManufactureName>
+      <ManufactureCountry>IL</ManufactureCountry>
+      <ManufactureItemDescription>גבינת קוטג%5מהדרין250גר</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>250.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>0</QtyInPackage>
+      <ItemPrice>5.90</ItemPrice>
+      <UnitOfMeasurePrice>2.36</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2025-07-15T06:44:00</PriceUpdateTime>
+      <ItemCode>7290000041452</ItemCode>
+      <LastSaleDateTime>2026-12-20T21:33:59</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>קוטג מהדרין 9% 250 גרם</ItemName>
+      <ManufactureName>מחלבת אלון תבור</ManufactureName>
+      <ManufactureCountry>IL</ManufactureCountry>
+      <ManufactureItemDescription>קוטג מהדרין 9% 250 גרם</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>250.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>0</QtyInPackage>
+      <ItemPrice>5.90</ItemPrice>
+      <UnitOfMeasurePrice>2.36</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2025-07-15T06:44:00</PriceUpdateTime>
+      <ItemCode>7290000060217</ItemCode>
+      <LastSaleDateTime>2026-12-22T20:48:57</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>פסטה מקרוני 7 500 גרם</ItemName>
+      <ManufactureName>פסטה זארה</ManufactureName>
+      <ManufactureCountry>IT</ManufactureCountry>
+      <ManufactureItemDescription>פסטה מקרוני 7 500 גרם</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>500.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>0</QtyInPackage>
+      <ItemPrice>5.90</ItemPrice>
+      <UnitOfMeasurePrice>1.18</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2025-07-15T06:44:00</PriceUpdateTime>
+      <ItemCode>7290000060248</ItemCode>
+      <LastSaleDateTime>2026-12-22T20:58:37</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>פסטה תלתלים 500 גרם אסם</ItemName>
+      <ManufactureName>פסטה זארה</ManufactureName>
+      <ManufactureCountry>IT</ManufactureCountry>
+      <ManufactureItemDescription>פסטה תלתלים 500 גרם אסם</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>500.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>0</QtyInPackage>
+      <ItemPrice>5.90</ItemPrice>
+      <UnitOfMeasurePrice>1.18</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2025-07-15T06:44:00</PriceUpdateTime>
+      <ItemCode>7290000060781</ItemCode>
+      <LastSaleDateTime>2026-12-22T20:27:59</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>פסטה מסולסלים 500גרם אסם</ItemName>
+      <ManufactureName>פסטה זארה</ManufactureName>
+      <ManufactureCountry>IT</ManufactureCountry>
+      <ManufactureItemDescription>פסטה מסולסלים 500גרם אסם</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>500.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>0</QtyInPackage>
+      <ItemPrice>5.90</ItemPrice>
+      <UnitOfMeasurePrice>1.18</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2025-07-15T06:44:00</PriceUpdateTime>
+      <ItemCode>7290000060828</ItemCode>
+      <LastSaleDateTime>2026-12-22T20:27:59</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>פסטה קרניים בינוניות500ג</ItemName>
+      <ManufactureName>פסטה זארה</ManufactureName>
+      <ManufactureCountry>IT</ManufactureCountry>
+      <ManufactureItemDescription>פסטה קרניים בינוניות500ג</ManufactureItemDescription>
+      <UnitQty>גרם</UnitQty>
+      <Quantity>500.00</Quantity>
+      <UnitOfMeasure>100 גרם</UnitOfMeasure>
+      <bIsWeighted>0</bIsWeighted>
+      <QtyInPackage>0</QtyInPackage>
+      <ItemPrice>5.90</ItemPrice>
+      <UnitOfMeasurePrice>1.18</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-12-11T08:18:00</PriceUpdateTime>
+      <ItemCode>7290000000022</ItemCode>
+      <LastSaleDateTime>2026-12-22T21:53:58</LastSaleDateTime>
+      <ItemType>1</ItemType>
+      <ItemName>עגבניה</ItemName>
+      <ManufactureName>קטיף.</ManufactureName>
+      <ManufactureCountry>IL</ManufactureCountry>
+      <ManufactureItemDescription>עגבניה</ManufactureItemDescription>
+      <UnitQty>קילוגרם</UnitQty>
+      <Quantity>1.00</Quantity>
+      <UnitOfMeasure>1קילוגרם</UnitOfMeasure>
+      <bIsWeighted>1</bIsWeighted>
+      <QtyInPackage>0</QtyInPackage>
+      <ItemPrice>8.90</ItemPrice>
+      <UnitOfMeasurePrice>8.90</UnitOfMeasurePrice>
+      <AllowDiscount>1</AllowDiscount>
+      <ItemStatus />
+    </Item>
+    <Item>
+      <PriceUpdateTime>2026-12-22T13:29:00</PriceUpdateTime>
+      <ItemCode>7290000000046</ItemCode>
+      <LastSaleDateTime>2026-12-22T22:02:57</LastSaleDateTime>
+      <ItemType>1</ItemType>
+ 

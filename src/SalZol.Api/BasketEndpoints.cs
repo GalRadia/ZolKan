@@ -1,0 +1,103 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SalZol.Core;
+
+namespace SalZol.Api;
+
+public record BasketCreatedDto(string Id, string EditToken);
+public record BasketItemDto(string Barcode, string Name, string? Manufacturer, int Quantity);
+public record QuantityDto(int Quantity);
+public record ComparisonDto(StoreDto Store, int Rank, decimal Total, IReadOnlyList<string> Missing);
+
+public static class BasketEndpoints
+{
+    private const int MaxItems = 100;
+    private const int MaxQuantity = 99;
+
+    public static void MapBaskets(this IEndpointRouteBuilder api)
+    {
+        var baskets = api.MapGroup("/baskets");
+        baskets.MapPost("/", CreateAsync).RequireRateLimiting("create");
+        baskets.MapGet("/{id}", GetAsync);
+        baskets.MapGet("/{id}/comparison", CompareAsync);
+        baskets.MapPut("/{id}/items/{barcode}", PutItemAsync);
+        baskets.MapDelete("/{id}/items/{barcode}", DeleteItemAsync);
+    }
+
+    private static async Task<IResult> CreateAsync(SalZolDb db)
+    {
+        var token = RandomToken();
+        var basket = new Basket { Id = RandomToken(), EditTokenHash = Hash(token), CreatedAt = DateTimeOffset.UtcNow };
+        db.Baskets.Add(basket);
+        await db.SaveChangesAsync();
+        return Results.Created($"/api/baskets/{basket.Id}", new BasketCreatedDto(basket.Id, token));
+    }
+
+    private static async Task<IResult> GetAsync(string id, SalZolDb db)
+    {
+        if (!await db.Baskets.AnyAsync(b => b.Id == id)) return Results.NotFound();
+        return Results.Ok(await db.BasketItems.Where(i => i.BasketId == id)
+            .OrderBy(i => i.Product.Name).ThenBy(i => i.Barcode)
+            .Select(i => new BasketItemDto(i.Barcode, i.Product.Name, i.Product.Manufacturer, i.Quantity))
+            .ToListAsync());
+    }
+
+    private static async Task<IResult> CompareAsync(string id, SalZolDb db)
+    {
+        if (!await db.Baskets.AnyAsync(b => b.Id == id)) return Results.NotFound();
+        var lines = await db.BasketItems.Where(i => i.BasketId == id).Select(i => new BasketLine(i.Barcode, i.Quantity)).ToListAsync();
+        if (lines.Count == 0) return Results.Ok(Array.Empty<ComparisonDto>());
+
+        // shortcut: a closed store keeps its last prices and stays ranked, hide by age once one closes
+        var stores = await db.Stores.Where(s => s.PricesAsOf != null)
+            .Select(s => new StoreDto(s.Id, s.Chain.Name, s.Name, s.Address, s.PricesAsOf)).ToDictionaryAsync(s => s.Id);
+        var barcodes = lines.Select(l => l.Barcode).ToList();
+        var prices = await db.Prices.Where(p => barcodes.Contains(p.Barcode))
+            .Select(p => new StorePrice(p.StoreId, p.Barcode, p.Amount)).ToListAsync();
+
+        return Results.Ok(BasketComparer.Compare(lines, stores.Keys, prices)
+            .Select(t => new ComparisonDto(stores[t.StoreId], t.Rank, t.Total, t.Missing)));
+    }
+
+    private static async Task<IResult> PutItemAsync(string id, string barcode, QuantityDto body,
+        [FromHeader(Name = "X-Edit-Token")] string? token, SalZolDb db)
+    {
+        if (body.Quantity is < 1 or > MaxQuantity) return Invalid("quantity", $"Use a quantity from 1 to {MaxQuantity}.");
+        if (await RefuseEditAsync(db, id, token) is { } refusal) return refusal;
+        if (!await db.Products.AnyAsync(p => p.Barcode == barcode)) return Results.NotFound();
+
+        var others = await db.BasketItems.CountAsync(i => i.BasketId == id && i.Barcode != barcode);
+        if (others >= MaxItems) return Invalid("items", $"A basket holds up to {MaxItems} products.");
+
+        // One statement, so two people adding the same product at once cannot collide.
+        await db.Database.ExecuteSqlAsync($"""
+            insert into basket_items (basket_id, barcode, quantity) values ({id}, {barcode}, {body.Quantity})
+            on conflict (basket_id, barcode) do update set quantity = excluded.quantity
+            """);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> DeleteItemAsync(string id, string barcode,
+        [FromHeader(Name = "X-Edit-Token")] string? token, SalZolDb db)
+    {
+        if (await RefuseEditAsync(db, id, token) is { } refusal) return refusal;
+        await db.BasketItems.Where(i => i.BasketId == id && i.Barcode == barcode).ExecuteDeleteAsync();
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult?> RefuseEditAsync(SalZolDb db, string id, string? token)
+    {
+        var hash = await db.Baskets.Where(b => b.Id == id).Select(b => b.EditTokenHash).SingleOrDefaultAsync();
+        if (hash is null) return Results.NotFound();
+        return CryptographicOperations.FixedTimeEquals(hash, Hash(token ?? "")) ? null : Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    private static IResult Invalid(string field, string message) =>
+        Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
+
+    private static string RandomToken() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
+    private static byte[] Hash(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
+}
