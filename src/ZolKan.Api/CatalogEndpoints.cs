@@ -95,7 +95,8 @@ public static class CatalogEndpoints
     private static IQueryable<ProductDto> Rows(ZolKanDb db, IQueryable<Product> products) => products
         .Where(p => db.Prices.Any(x => x.Barcode == p.Barcode))
         .Take(PageSize)
-        .Select(p => new ProductDto(p.Barcode, p.Name, p.Manufacturer, p.ImageUrl,
+        .Select(p => new ProductDto(p.Barcode, p.Name, p.Manufacturer,
+            PhotoEndpoints.Address(p.Barcode, p.ImageUrl, db.ProductPhotos.Any(c => c.Barcode == p.Barcode && c.SourceUrl == p.ImageUrl)),
             db.Prices.Where(x => x.Barcode == p.Barcode).Select(x => x.Store.ChainId).Distinct().Count(),
             db.Prices.Where(x => x.Barcode == p.Barcode).Min(x => x.Amount),
             db.Prices.Where(x => x.Barcode == p.Barcode).Max(x => x.Amount)));

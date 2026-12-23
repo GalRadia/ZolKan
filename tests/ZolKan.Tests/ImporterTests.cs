@@ -154,6 +154,46 @@ public class ImporterTests : IAsyncLifetime
         (await db.Products.Where(p => p.ImageUrl != null).OrderBy(p => p.ImageUrl).Select(p => p.ImageUrl).ToListAsync()).ShouldBe(["b", "c"]);
     }
 
+    private class FakePhotoSite : HttpMessageHandler
+    {
+        public List<string> Asked { get; } = [];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var name = request.RequestUri!.Segments[^1];
+            Asked.Add(name);
+            return Task.FromResult(name == "missing.jpg"
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+                : new() { Content = new ByteArrayContent(name == "page.jpg" ? "<html>"u8.ToArray() : [0xFF, 0xD8, 1]) });
+        }
+    }
+
+    [Fact]
+    public async Task Photos_are_copied_once_and_again_only_when_they_change()
+    {
+        await ImportAsync(FixtureSource.Shufersal());
+        await using var source = NpgsqlDataSource.Create(_database.ConnectionString);
+        await using var connection = await source.OpenConnectionAsync();
+        var site = new FakePhotoSite();
+        async Task<List<string>> CopyAsync(string cottage)
+        {
+            site.Asked.Clear();
+            await PhotoImporter.SaveAsync(connection, new Dictionary<string, string>
+            {
+                ["7290000041445"] = "https://photos.test/" + cottage, ["7290000060217"] = "https://photos.test/missing.jpg", ["7290000060248"] = "https://photos.test/page.jpg",
+            }, default);
+            await new PhotoImporter(source, _ => { }).CopyAsync(connection, new HttpClient(site, disposeHandler: false), TimeSpan.FromMinutes(1), default);
+            return site.Asked;
+        }
+
+        (await CopyAsync("a.jpg")).ShouldBe(["a.jpg", "missing.jpg", "page.jpg"], ignoreOrder: true);
+        (await CopyAsync("a.jpg")).ShouldNotContain("a.jpg");
+        (await CopyAsync("b.jpg")).ShouldContain("b.jpg");
+
+        await using var db = _database.Open();
+        var kept = await db.ProductPhotos.SingleAsync(); // neither the missing one nor the web page
+        (kept.Barcode, kept.SourceUrl, kept.Jpeg.Length).ShouldBe(("7290000041445", "https://photos.test/b.jpg", 3));
+    }
+
     [Fact]
     public async Task Known_stores_still_update_when_the_store_list_is_down()
     {

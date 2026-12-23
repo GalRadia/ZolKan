@@ -34,6 +34,15 @@ public class Product
     public string? ImageUrl { get; set; }
 }
 
+/// <summary>Our copy of a product photo. The original site can take many seconds to answer.</summary>
+public class ProductPhoto
+{
+    public required string Barcode { get; set; }
+    /// <summary>The <see cref="Product.ImageUrl"/> it was copied from. When they differ, the copy is out of date.</summary>
+    public required string SourceUrl { get; set; }
+    public required byte[] Jpeg { get; set; }
+}
+
 public class Price
 {
     public int StoreId { get; set; }

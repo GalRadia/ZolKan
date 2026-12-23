@@ -8,6 +8,7 @@ public class ZolKanDb(DbContextOptions<ZolKanDb> options) : DbContext(options)
     public DbSet<Chain> Chains => Set<Chain>();
     public DbSet<Store> Stores => Set<Store>();
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductPhoto> ProductPhotos => Set<ProductPhoto>();
     public DbSet<Price> Prices => Set<Price>();
     public DbSet<Promotion> Promotions => Set<Promotion>();
     public DbSet<PromotionItem> PromotionItems => Set<PromotionItem>();
@@ -28,6 +29,12 @@ public class ZolKanDb(DbContextOptions<ZolKanDb> options) : DbContext(options)
             e.HasKey(p => p.Barcode);
             e.Property(p => p.SearchText).HasComputedColumnSql("search_text(name || ' ' || coalesce(manufacturer, ''))", stored: true);
             e.HasIndex(p => p.SearchText).HasMethod("gin").HasOperators("gin_trgm_ops");
+        });
+
+        model.Entity<ProductPhoto>(e =>
+        {
+            e.HasKey(p => p.Barcode);
+            e.HasOne<Product>().WithOne().HasForeignKey<ProductPhoto>(p => p.Barcode);
         });
 
         model.Entity<Price>(e =>

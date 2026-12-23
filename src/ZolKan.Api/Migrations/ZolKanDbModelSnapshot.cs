@@ -235,6 +235,27 @@ namespace ZolKan.Api.Migrations
                     b.ToTable("products");
                 });
 
+            modelBuilder.Entity("ZolKan.Core.ProductPhoto", b =>
+                {
+                    b.Property<string>("Barcode")
+                        .HasColumnType("text")
+                        .HasColumnName("barcode");
+
+                    b.Property<byte[]>("Jpeg")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("jpeg");
+
+                    b.Property<string>("SourceUrl")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_url");
+
+                    b.HasKey("Barcode");
+
+                    b.ToTable("product_photos");
+                });
+
             modelBuilder.Entity("ZolKan.Core.Promotion", b =>
                 {
                     b.Property<long>("Id")
@@ -401,6 +422,15 @@ namespace ZolKan.Api.Migrations
                     b.HasOne("ZolKan.Core.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ZolKan.Core.ProductPhoto", b =>
+                {
+                    b.HasOne("ZolKan.Core.Product", null)
+                        .WithOne()
+                        .HasForeignKey("ZolKan.Core.ProductPhoto", "Barcode")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

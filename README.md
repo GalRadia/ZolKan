@@ -40,6 +40,8 @@ Laib catalog ──────┘   (daily job)
   and mixed bundles ("any 4 of these for 22") work across products.
 - **Search forgives spelling.** Punctuation is ignored, and a word the products hardly use is swapped
   for a common one spelled almost the same. The product names themselves are the dictionary.
+- **Photos are copied, not linked.** Open Food Facts can take over 20 seconds to answer, so a weekly job
+  copies each photo once, politely, and the site serves the copy. Browsers then keep it.
 - **Matching is by barcode only.** Feeds drop leading zeros and mix in shop-only numbers, so barcodes
   are padded, checked by their check digit, and dropped if they fall in a range reserved for shops.
 - **The edit link is a secret.** Links keep it after the `#`, so browsers do not send it when opening
@@ -110,4 +112,4 @@ changes, run `scripts/set-database.ps1`, then update the site again so it reads 
 ## Credits
 
 Product photos come from [Open Food Facts](https://openfoodfacts.org) and its sister projects, under
-[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). A weekly GitHub workflow refreshes their addresses.
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). A weekly GitHub workflow keeps them up to date.

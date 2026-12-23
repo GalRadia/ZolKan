@@ -44,7 +44,9 @@ public static class BasketEndpoints
         if (!await db.Baskets.AnyAsync(b => b.Id == id)) return Results.NotFound();
         return Results.Ok(await db.BasketItems.Where(i => i.BasketId == id)
             .OrderBy(i => i.Product.Name).ThenBy(i => i.Barcode)
-            .Select(i => new BasketItemDto(i.Barcode, i.Product.Name, i.Product.Manufacturer, i.Product.ImageUrl, i.Quantity))
+            .Select(i => new BasketItemDto(i.Barcode, i.Product.Name, i.Product.Manufacturer,
+                PhotoEndpoints.Address(i.Barcode, i.Product.ImageUrl, db.ProductPhotos.Any(c => c.Barcode == i.Barcode && c.SourceUrl == i.Product.ImageUrl)),
+                i.Quantity))
             .ToListAsync());
     }
 

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using ZolKan.Api;
 using ZolKan.Core;
@@ -117,6 +118,28 @@ public class ApiTests : IClassFixture<ApiTests.Server>
         (await TivTaamAsync("?clubs=7290027600007")).Total.ShouldBe(13.00m); // another chain's card
         var member = await TivTaamAsync($"?clubs=7290027600007&clubs={tivTaam}");
         (member.Total, member.Rank, member.Promos.Single().ClubOnly, member.Store.ClubName).ShouldBe((8.00m, 1, true, "Tiv Taam club"));
+    }
+
+    [Fact]
+    public async Task Serves_its_own_photo_copy_and_falls_back_to_the_original()
+    {
+        const string copied = "7290000060828", notCopied = "0010900302814", site = "https://images.openfoodfacts.org/images/";
+        await using (var db = _server.Database.Open())
+        {
+            await db.Products.Where(p => p.Barcode == copied).ExecuteUpdateAsync(s => s.SetProperty(p => p.ImageUrl, site + "front.5.200.jpg"));
+            await db.Products.Where(p => p.Barcode == notCopied).ExecuteUpdateAsync(s => s.SetProperty(p => p.ImageUrl, site + "other.jpg"));
+            db.ProductPhotos.Add(new() { Barcode = copied, SourceUrl = site + "front.5.200.jpg", Jpeg = [0xFF, 0xD8, 7] });
+            await db.SaveChangesAsync();
+        }
+        (await SearchAsync(notCopied)).Products.Single().ImageUrl.ShouldBe(site + "other.jpg");
+        var address = (await SearchAsync(copied)).Products.Single().ImageUrl!;
+        address.ShouldBe($"/photos/{copied}/front.5.200.jpg");
+
+        var photo = await _http.GetAsync(address);
+        photo.Content.Headers.ContentType!.MediaType.ShouldBe("image/jpeg");
+        photo.Headers.CacheControl!.MaxAge.ShouldBe(TimeSpan.FromDays(365));
+        (await photo.Content.ReadAsByteArrayAsync()).ShouldBe([0xFF, 0xD8, 7]);
+        (await _http.GetAsync($"/photos/{copied}/front.4.200.jpg")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]

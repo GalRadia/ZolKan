@@ -21,6 +21,7 @@ builder.Services.AddRateLimiter(o =>
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("per-ip", PerIp(300));
     o.AddPolicy("create", PerIp(20));
+    o.AddPolicy("photos", PerIp(3000)); // one search can show 20
 
     static Func<HttpContext, RateLimitPartition<string>> PerIp(int perMinute) => context =>
         RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -51,6 +52,7 @@ var api = app.MapGroup("/api").RequireRateLimiting("per-ip");
 api.MapCatalog();
 api.MapBaskets();
 api.MapFallback(() => Results.NotFound());
+app.MapPhotos();
 app.MapFallbackToFile("index.html");
 
 app.Run();

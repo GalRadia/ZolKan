@@ -1,4 +1,5 @@
-# Looks for product photos in the Open Food Facts files once a week. They are over 1 GB, so this takes a few minutes.
+# Looks for product photos in the Open Food Facts files once a week, and copies the new ones one at a time.
+# The first run takes hours. Later ones only copy what changed.
 name: Product photos
 on:
   schedule:
@@ -9,7 +10,7 @@ permissions:
 jobs:
   photos:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 350
     env:
       ConnectionStrings__Db: ${{ secrets.DATABASE_URL }}
     steps:
