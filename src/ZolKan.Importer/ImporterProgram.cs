@@ -14,9 +14,9 @@ HttpClient NewClient() => new(new SocketsHttpHandler { CookieContainer = new Coo
 IPriceSource[] sources =
 [
     new ShufersalSource(NewClient()),
-    new CerberusSource(NewClient(), "7290803800003", "יוחננוף", "yohananof"),
-    new CerberusSource(NewClient(), "7290873255550", "טיב טעם", "TivTaam"),
-    new LaibSource(NewClient(), "7290696200003", "ויקטורי"),
+    new CerberusSource(NewClient(), "7290803800003", "יוחננוף", "yohananof"), // its only club is for employees
+    new CerberusSource(NewClient(), "7290873255550", "טיב טעם", "TivTaam", new("1", "מועדון טיב טעם")),
+    new LaibSource(NewClient(), "7290696200003", "ויקטורי", new("2", "כרטיס אשראי ויקטורי")),
 ];
 
 await using var db = NpgsqlDataSource.Create(connectionString);

@@ -4,6 +4,8 @@ public class Chain
 {
     public required string Id { get; set; }
     public required string Name { get; set; }
+    /// <summary>What a shopper needs to get the chain's club prices, or null when no club is open to the public.</summary>
+    public string? ClubName { get; set; }
 }
 
 public class Store
@@ -40,7 +42,7 @@ public class Price
     public decimal Amount { get; set; }
 }
 
-/// <summary>"Buy Quantity of these items, in any mix, for Amount", open to every customer of one store.</summary>
+/// <summary>"Buy Quantity of these items, in any mix, for Amount", at one store.</summary>
 public class Promotion
 {
     public long Id { get; set; }
@@ -52,6 +54,8 @@ public class Promotion
     public decimal Amount { get; set; }
     /// <summary>How many times one purchase can use it. Null means no limit.</summary>
     public int? MaxUses { get; set; }
+    /// <summary>Only for shoppers who hold the chain's <see cref="Chain.ClubName"/>.</summary>
+    public bool ClubOnly { get; set; }
     public DateTimeOffset StartsAt { get; set; }
     public DateTimeOffset EndsAt { get; set; }
 }

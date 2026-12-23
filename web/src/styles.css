@@ -73,6 +73,11 @@ search input::placeholder { color: var(--ink-soft); opacity: 1; }
 .share p { width: 100%; overflow-wrap: anywhere; font-weight: 600; }
 
 /* The shelf: each store's tag hangs from its own stretch of rail. */
+.clubs { display: flex; flex-wrap: wrap; gap: 0 1.25rem; padding: 0; border: 0; margin-block-start: 0.5rem; }
+.clubs legend { padding: 0; color: var(--ink-soft); }
+.clubs label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-weight: 600; cursor: pointer; }
+.clubs input { width: 1.25rem; height: 1.25rem; accent-color: var(--ink); }
+
 .tags { display: grid; gap: 1.25rem; margin-block-start: 0.75rem; }
 .tag { position: relative; margin-block-start: 0.625rem; margin-inline: 0.625rem; padding: 0.875rem 1rem; background: #fff; }
 .tag::before { content: ''; position: absolute; inset: -0.625rem -0.625rem auto; height: 0.625rem; background: var(--ink); }

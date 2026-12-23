@@ -2,11 +2,16 @@ using System.Globalization;
 
 namespace ZolKan.Importer;
 
+/// <summary>A chain's club: its number in the promotion files, and what a shopper needs to belong.</summary>
+public record Club(string Id, string Name);
+
 /// <summary>One chain's published files. Each website layout gets one implementation.</summary>
 public interface IPriceSource
 {
     string ChainId { get; }
     string ChainName { get; }
+    /// <summary>Null when the chain has no club that any shopper can join.</summary>
+    Club? Club { get; }
     Task<RemoteFile?> FindStoresFileAsync(CancellationToken ct);
     Task<RemoteFile?> FindPriceFileAsync(string storeCode, CancellationToken ct);
     Task<RemoteFile?> FindPromoFileAsync(string storeCode, CancellationToken ct);

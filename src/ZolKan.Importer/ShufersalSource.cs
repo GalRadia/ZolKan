@@ -9,6 +9,7 @@ public partial class ShufersalSource(HttpClient http) : IPriceSource
 
     public string ChainId => "7290027600007";
     public string ChainName => "שופרסל";
+    public Club? Club { get; } = new("2", "כרטיס אשראי שופרסל");
 
     public Task<RemoteFile?> FindStoresFileAsync(CancellationToken ct) => LatestAsync($"{Listing}?catID=5&storeId=0", null, ct);
 

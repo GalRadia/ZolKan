@@ -1,13 +1,14 @@
 namespace ZolKan.Importer;
 
 /// <summary>A chain whose site gives one list of all its files. The list is fetched once per run.</summary>
-public abstract class ListedSource(HttpClient http, string chainId, string chainName) : IPriceSource
+public abstract class ListedSource(HttpClient http, string chainId, string chainName, Club? club) : IPriceSource
 {
     private List<RemoteFile>? _files;
 
     protected HttpClient Client => http;
     public string ChainId => chainId;
     public string ChainName => chainName;
+    public Club? Club => club;
 
     protected abstract Task<List<RemoteFile>> ListAsync(CancellationToken ct);
 

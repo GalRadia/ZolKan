@@ -7,8 +7,8 @@ namespace ZolKan.Importer;
 /// The portal shared by most chains. The usernames are public and have no password: the law requires
 /// the files to be open to everyone. Each instance needs its own HttpClient, because the login is a cookie.
 /// </summary>
-public partial class CerberusSource(HttpClient http, string chainId, string chainName, string username)
-    : ListedSource(http, chainId, chainName)
+public partial class CerberusSource(HttpClient http, string chainId, string chainName, string username, Club? club = null)
+    : ListedSource(http, chainId, chainName, club)
 {
     private static readonly Uri Portal = new("https://url.publishedprices.co.il");
 

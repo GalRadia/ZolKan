@@ -34,8 +34,9 @@ Laib catalog ──────┘   (daily job)
   stay with their date.
 - **Running the import twice changes nothing.** Files already loaded are skipped, and only prices that
   really changed are added to the history.
-- **Only promotions everyone gets are counted.** Club deals, coupons and minimum purchases are left
-  out, so a total is never lower than what the shopper pays. Each unit counts towards one promotion,
+- **Only promotions the shopper will get are counted.** Coupons and minimum purchases are left out, and
+  club prices count only for clubs the shopper ticks, so a total is never lower than what they pay.
+  The choice stays in the browser and is not part of a shared basket. Each unit counts towards one promotion,
   and mixed bundles ("any 4 of these for 22") work across products.
 - **Search forgives spelling.** Punctuation is ignored, and a word the products hardly use is swapped
   for a common one spelled almost the same. The product names themselves are the dictionary.
@@ -101,7 +102,7 @@ changes, run `scripts/set-database.ps1`, then update the site again so it reads 
 
 ## Limits
 
-- Percentage and "1+1" promotions are not counted yet, and neither are club prices.
+- Percentage and "1+1" promotions are not counted yet.
 - About a quarter of the products have a photo.
 - Produce, meat and other weighed goods are left out: each chain numbers them its own way.
 - The price on the shelf is the one that counts.

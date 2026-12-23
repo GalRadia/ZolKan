@@ -71,6 +71,10 @@ namespace ZolKan.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("id");
 
+                    b.Property<string>("ClubName")
+                        .HasColumnType("text")
+                        .HasColumnName("club_name");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -244,6 +248,10 @@ namespace ZolKan.Api.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")
                         .HasColumnName("amount");
+
+                    b.Property<bool>("ClubOnly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("club_only");
 
                     b.Property<string>("Code")
                         .IsRequired()

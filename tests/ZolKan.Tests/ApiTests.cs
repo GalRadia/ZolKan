@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Npgsql;
 using ZolKan.Api;
+using ZolKan.Core;
 using ZolKan.Importer;
 using Shouldly;
 
@@ -88,8 +89,34 @@ public class ApiTests : IClassFixture<ApiTests.Server>
         // Three packs of pasta: 6.50 each at Yochananof with 2 for 11, and 5.90 at Shufersal, where the deal needs 4.
         var result = (await _http.GetFromJsonAsync<List<ComparisonDto>>($"/api/baskets/{basket.Id}/comparison"))!;
         result.Select(r => (r.Store.Chain, r.Total)).ShouldBe([("yochananof", 17.50m), ("shufersal", 17.70m), ("tivtaam", 19.50m)]);
-        result[0].Promos.Single().ShouldBe(new("פסטה אסם", 2, 11.00m, 1, 2.00m));
+        result[0].Promos.Single().ShouldBe(new("פסטה אסם", 2, 11.00m, 1, 2.00m, false));
         result[0].Prices["7290000060217"].ShouldBe(6.50m); // the shelf price stays visible
+    }
+
+    [Fact]
+    public async Task Club_prices_count_only_for_members_of_that_chain()
+    {
+        const string tivTaam = "7290873255550", pasta = "7290000060781";
+        await using (var db = _server.Database.Open())
+        {
+            var promo = new Promotion
+            {
+                StoreId = db.Stores.Single(s => s.ChainId == tivTaam).Id, Code = "club", Description = "club deal", Quantity = 2, Amount = 8m,
+                StartsAt = DateTimeOffset.UtcNow.AddDays(-1), EndsAt = DateTimeOffset.UtcNow.AddDays(1), ClubOnly = true,
+            };
+            db.PromotionItems.Add(new() { Promotion = promo, Barcode = pasta });
+            await db.SaveChangesAsync();
+        }
+        var basket = await CreateAsync();
+        await PutAsync(basket.Id, basket.EditToken, pasta, 2);
+
+        async Task<ComparisonDto> TivTaamAsync(string query) =>
+            (await _http.GetFromJsonAsync<List<ComparisonDto>>($"/api/baskets/{basket.Id}/comparison{query}"))!.Single(r => r.Store.ChainId == tivTaam);
+
+        (await TivTaamAsync("")).Total.ShouldBe(13.00m);
+        (await TivTaamAsync("?clubs=7290027600007")).Total.ShouldBe(13.00m); // another chain's card
+        var member = await TivTaamAsync($"?clubs=7290027600007&clubs={tivTaam}");
+        (member.Total, member.Rank, member.Promos.Single().ClubOnly, member.Store.ClubName).ShouldBe((8.00m, 1, true, "Tiv Taam club"));
     }
 
     [Fact]

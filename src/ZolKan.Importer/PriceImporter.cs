@@ -27,8 +27,10 @@ public class PriceImporter(NpgsqlDataSource db, Action<string> log)
         var failures = 0;
         foreach (var source in sources)
         {
-            await Command(connection, "insert into chains (id, name) values ($1, $2) on conflict (id) do update set name = excluded.name",
-                source.ChainId, source.ChainName).ExecuteNonQueryAsync(ct);
+            await Command(connection, """
+                insert into chains (id, name, club_name) values ($1, $2, $3)
+                on conflict (id) do update set name = excluded.name, club_name = excluded.club_name
+                """, source.ChainId, source.ChainName, source.Club?.Name).ExecuteNonQueryAsync(ct);
 
             // If the store list is broken, the stores we already know can still be updated.
             failures += await TrackAsync(connection, source, null, run => ImportStoresAsync(connection, source, city, run, ct), ct);
@@ -136,7 +138,7 @@ public class PriceImporter(NpgsqlDataSource db, Action<string> log)
             return;
         }
 
-        var feed = await FetchAsync(source, file, FeedReader.ReadPromos, ct);
+        var feed = await FetchAsync(source, file, path => FeedReader.ReadPromos(path, source.Club?.Id), ct);
         run.RowsRead = feed.RowsRead;
         if (feed.ChainId != source.ChainId || feed.StoreCode != code)
             throw new InvalidDataException($"The file belongs to chain {feed.ChainId}, store {feed.StoreCode}.");
@@ -145,7 +147,7 @@ public class PriceImporter(NpgsqlDataSource db, Action<string> log)
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await Command(connection, """
             create temp table promo_staging (code text, description text, quantity int, amount numeric(10,2), max_uses int,
-                starts_at timestamptz, ends_at timestamptz, barcode text) on commit drop
+                starts_at timestamptz, ends_at timestamptz, club_only boolean, barcode text) on commit drop
             """).ExecuteNonQueryAsync(ct);
         await using (var copy = await connection.BeginBinaryImportAsync("copy promo_staging from stdin (format binary)", ct))
         {
@@ -159,6 +161,7 @@ public class PriceImporter(NpgsqlDataSource db, Action<string> log)
                 if (item.MaxUses is { } uses) await copy.WriteAsync(uses, ct); else await copy.WriteNullAsync(ct);
                 await copy.WriteAsync(item.StartsAt, NpgsqlDbType.TimestampTz, ct);
                 await copy.WriteAsync(item.EndsAt, NpgsqlDbType.TimestampTz, ct);
+                await copy.WriteAsync(item.ClubOnly, ct);
                 await copy.WriteAsync(item.Barcode, ct);
             }
             await copy.CompleteAsync(ct);
@@ -171,8 +174,8 @@ public class PriceImporter(NpgsqlDataSource db, Action<string> log)
             """, storeId).ExecuteNonQueryAsync(ct);
         await Command(connection, "delete from promotions where store_id = $1", storeId).ExecuteNonQueryAsync(ct);
         run.RowsChanged = await Command(connection, """
-            insert into promotions (store_id, code, description, quantity, amount, max_uses, starts_at, ends_at)
-            select distinct on (code, quantity, amount) $1, code, description, quantity, amount, max_uses, starts_at, ends_at
+            insert into promotions (store_id, code, description, quantity, amount, max_uses, starts_at, ends_at, club_only)
+            select distinct on (code, quantity, amount) $1, code, description, quantity, amount, max_uses, starts_at, ends_at, club_only
             from promo_staging order by code, quantity, amount, ends_at
             """, storeId).ExecuteNonQueryAsync(ct);
         await Command(connection, """

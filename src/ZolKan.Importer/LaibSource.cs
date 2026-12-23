@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ZolKan.Importer;
 
 /// <summary>laibcatalog.co.il, used by Victory. It stops answering for a few minutes around every full hour.</summary>
-public class LaibSource(HttpClient http, string chainId, string chainName) : ListedSource(http, chainId, chainName)
+public class LaibSource(HttpClient http, string chainId, string chainName, Club club) : ListedSource(http, chainId, chainName, club)
 {
     private static readonly Uri Site = new("https://laibcatalog.co.il");
 

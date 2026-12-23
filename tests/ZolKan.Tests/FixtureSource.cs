@@ -3,17 +3,18 @@ using ZolKan.Importer;
 namespace ZolKan.Tests;
 
 /// <summary>Serves saved files in place of a chain's website.</summary>
-public class FixtureSource(string chainId, string name, string storeCode) : IPriceSource
+public class FixtureSource(string chainId, string name, string storeCode, Club? club = null) : IPriceSource
 {
     public string ChainId => chainId;
     public string ChainName => name;
+    public Club? Club => club;
     public string PriceFixture { get; set; } = $"{name}-prices.xml.gz";
     public string Date { get; set; } = "20261223";
     public bool StoresFail { get; set; }
 
     public static FixtureSource Shufersal() => new("7290027600007", "shufersal", "124");
     public static FixtureSource Yochananof() => new("7290803800003", "yochananof", "029");
-    public static FixtureSource TivTaam() => new("7290873255550", "tivtaam", "006");
+    public static FixtureSource TivTaam() => new("7290873255550", "tivtaam", "006", new("1", "Tiv Taam club"));
     public static FixtureSource Victory() => new("7290696200003", "victory", "076");
 
     public Task<RemoteFile?> FindStoresFileAsync(CancellationToken ct) => StoresFail

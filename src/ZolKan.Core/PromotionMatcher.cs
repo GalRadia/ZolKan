@@ -1,8 +1,8 @@
 namespace ZolKan.Core;
 
 public record PricedLine(string Barcode, int Quantity, decimal Price);
-public record StorePromo(int StoreId, long Id, string Description, int Quantity, decimal Amount, int? MaxUses, IReadOnlyList<string> Barcodes);
-public record AppliedPromo(string Description, int Quantity, decimal Amount, int Times, decimal Saving);
+public record StorePromo(int StoreId, long Id, string Description, int Quantity, decimal Amount, int? MaxUses, IReadOnlyList<string> Barcodes, bool ClubOnly = false);
+public record AppliedPromo(string Description, int Quantity, decimal Amount, int Times, decimal Saving, bool ClubOnly);
 
 public static class PromotionMatcher
 {
@@ -29,7 +29,7 @@ public static class PromotionMatcher
 
             var before = applied.GetValueOrDefault(promo.Id);
             applied[promo.Id] = new(promo.Description, promo.Quantity, promo.Amount,
-                (before?.Times ?? 0) + times, (before?.Saving ?? 0) + best.Saving * times);
+                (before?.Times ?? 0) + times, (before?.Saving ?? 0) + best.Saving * times, promo.ClubOnly);
         }
         return [.. applied.Values];
     }

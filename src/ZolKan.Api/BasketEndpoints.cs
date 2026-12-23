@@ -48,7 +48,8 @@ public static class BasketEndpoints
             .ToListAsync());
     }
 
-    private static async Task<IResult> CompareAsync(string id, ZolKanDb db)
+    /// <param name="clubs">Ids of the chains whose club the shopper belongs to.</param>
+    private static async Task<IResult> CompareAsync(string id, string[]? clubs, ZolKanDb db)
     {
         if (!await db.Baskets.AnyAsync(b => b.Id == id)) return Results.NotFound();
         var lines = await db.BasketItems.Where(i => i.BasketId == id).Select(i => new BasketLine(i.Barcode, i.Quantity)).ToListAsync();
@@ -56,18 +57,20 @@ public static class BasketEndpoints
 
         // shortcut: a closed store keeps its last prices and stays ranked, hide by age once one closes
         var stores = await db.Stores.Where(s => s.PricesAsOf != null)
-            .Select(s => new StoreDto(s.Id, s.Chain.Name, s.Name, s.Address, s.PricesAsOf, s.PromosAsOf)).ToDictionaryAsync(s => s.Id);
+            .Select(s => new StoreDto(s.Id, s.ChainId, s.Chain.Name, s.Chain.ClubName, s.Name, s.Address, s.PricesAsOf, s.PromosAsOf)).ToDictionaryAsync(s => s.Id);
         var barcodes = lines.Select(l => l.Barcode).ToList();
         var prices = await db.Prices.Where(p => barcodes.Contains(p.Barcode))
             .Select(p => new StorePrice(p.StoreId, p.Barcode, p.Amount)).ToListAsync();
 
         var now = DateTimeOffset.UtcNow;
+        var clubStores = stores.Values.Where(s => clubs?.Contains(s.ChainId) == true).Select(s => s.Id).ToList();
         var promos = (await db.PromotionItems
-                .Where(i => barcodes.Contains(i.Barcode) && i.Promotion.StartsAt <= now && i.Promotion.EndsAt > now)
+                .Where(i => barcodes.Contains(i.Barcode) && i.Promotion.StartsAt <= now && i.Promotion.EndsAt > now
+                    && (!i.Promotion.ClubOnly || clubStores.Contains(i.Promotion.StoreId)))
                 .Select(i => new { i.Promotion, i.Barcode }).AsNoTracking().ToListAsync())
             .GroupBy(i => i.Promotion.Id, (id, items) => (items.First().Promotion, Barcodes: items.Select(i => i.Barcode).ToList()))
             .Select(g => new StorePromo(g.Promotion.StoreId, g.Promotion.Id, g.Promotion.Description, g.Promotion.Quantity,
-                g.Promotion.Amount, g.Promotion.MaxUses, g.Barcodes));
+                g.Promotion.Amount, g.Promotion.MaxUses, g.Barcodes, g.Promotion.ClubOnly));
 
         var byStore = prices.ToLookup(p => p.StoreId);
         return Results.Ok(BasketComparer.Compare(lines, stores.Keys, prices, promos)

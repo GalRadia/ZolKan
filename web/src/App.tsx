@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, type BasketItem, type Product, type SearchResult, type StoreTotal } from './api'
 import { loadOwn, makeLink, parseLink, saveOwn, type BasketRef } from './basketLink'
+import { loadClubs, saveClubs } from './clubs'
 
 const MAX_QUANTITY = 99
 const STAPLES = ['חלב', 'ביצים', 'לחם', 'גבינה', 'יוגורט', 'קפה', 'אורז', 'פסטה', 'טונה', 'שמן', 'מים', 'נייר טואלט']
@@ -30,7 +31,7 @@ export function App() {
       {/* The key resets the page when another basket's link is opened. */}
       <BasketPage key={linked?.id ?? 'own'} basket={basket} isLinked={linked !== null} onCreate={keep} onGone={() => keep(null)} />
       <footer>
-        <p>המחירים והמבצעים מגיעים מהקבצים שהרשתות מחויבות לפרסם. נכללים רק מבצעים שפתוחים לכל הלקוחות, בלי מועדונים וקופונים. מוצרים במשקל לא נכללים. המחיר הקובע הוא המחיר בחנות.</p>
+        <p>המחירים והמבצעים מגיעים מהקבצים שהרשתות מחויבות לפרסם. מחירי מועדון נכללים רק אם סימנתם שיש לכם אותו. קופונים לא נכללים. מוצרים במשקל לא נכללים. המחיר הקובע הוא המחיר בחנות.</p>
         <p>תמונות המוצרים: <a href="https://openfoodfacts.org" rel="noreferrer">Open Food Facts</a>, ברישיון <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.he" rel="noreferrer">CC BY-SA</a>. מתנדבים צילמו אותן, והאריזה בחנות יכולה להיראות אחרת.</p>
       </footer>
     </>
@@ -43,6 +44,8 @@ function BasketPage({ basket, isLinked, onCreate, onGone }: PageProps) {
   const [items, setItems] = useState<BasketItem[] | null>(basket ? null : [])
   const [totals, setTotals] = useState<StoreTotal[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [clubs, setClubs] = useState(loadClubs)
+  const currentClubs = useRef(clubs)
   const current = useRef(basket)
   const queue = useRef(Promise.resolve())
   const pending = useRef(0)
@@ -51,7 +54,7 @@ function BasketPage({ basket, isLinked, onCreate, onGone }: PageProps) {
   async function refresh() {
     const id = current.current?.id
     if (!id) return
-    const [nextItems, nextTotals] = await Promise.all([api.items(id), api.compare(id)])
+    const [nextItems, nextTotals] = await Promise.all([api.items(id), api.compare(id, currentClubs.current)])
     if (pending.current > 1) return // a newer change is waiting and will bring fresher results
     setItems(nextItems)
     setTotals(nextTotals)
@@ -111,6 +114,14 @@ function BasketPage({ basket, isLinked, onCreate, onGone }: PageProps) {
     })
   }
 
+  function toggleClub(chainId: string) {
+    const next = clubs.includes(chainId) ? clubs.filter((id) => id !== chainId) : [...clubs, chainId]
+    currentClubs.current = next
+    setClubs(next)
+    saveClubs(next)
+    enqueue(async () => {})
+  }
+
   const quantities = new Map(items?.map((i) => [i.barcode, i.quantity]))
 
   return (
@@ -139,7 +150,7 @@ function BasketPage({ basket, isLinked, onCreate, onGone }: PageProps) {
         )}
         {current.current && items !== null && items.length > 0 && <Share basket={current.current} />}
       </section>
-      <Shelf totals={items?.length ? totals : []} items={items ?? []} />
+      <Shelf totals={items?.length ? totals : []} items={items ?? []} clubs={clubs} onToggleClub={toggleClub} />
     </main>
   )
 }
@@ -248,10 +259,25 @@ function Share({ basket }: { basket: BasketRef }) {
   )
 }
 
-function Shelf({ totals, items }: { totals: StoreTotal[]; items: BasketItem[] }) {
+type ShelfProps = { totals: StoreTotal[]; items: BasketItem[]; clubs: string[]; onToggleClub: (chainId: string) => void }
+
+function Shelf({ totals, items, clubs, onToggleClub }: ShelfProps) {
+  const offered = [...new Map(totals.flatMap(({ store }) => (store.clubName ? [[store.chainId, store.clubName] as const] : [])))]
+    .sort((a, b) => a[1].localeCompare(b[1], 'he')) // the stores change places, the checkboxes should not
   return (
     <section className="shelf" aria-labelledby="shelf-title">
       <h2 id="shelf-title">כמה זה עולה בכל סופר</h2>
+      {offered.length > 0 && (
+        <fieldset className="clubs">
+          <legend>יש לכם אחד מאלה? סמנו ונחשב גם את מחירי המועדון</legend>
+          {offered.map(([chainId, name]) => (
+            <label key={chainId}>
+              <input type="checkbox" checked={clubs.includes(chainId)} onChange={() => onToggleClub(chainId)} />
+              {name}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {totals.length === 0 ? (
         <p className="note">מחיר הסל בכל סופר יופיע כאן.</p>
       ) : (
@@ -279,7 +305,7 @@ function Shelf({ totals, items }: { totals: StoreTotal[]; items: BasketItem[] })
                     {promos.map((p, i) => (
                       <li key={i} className="promo">
                         <span className="name">
-                          {p.quantity === 1 ? 'מבצע: ' : `מבצע: ${p.quantity} ב־`}<bdi>{shekels(p.amount)}</bdi>{p.times > 1 && `, ${p.times} פעמים`}
+                          {p.clubOnly ? 'מבצע מועדון: ' : 'מבצע: '}{p.quantity > 1 && `${p.quantity} ב־`}<bdi>{shekels(p.amount)}</bdi>{p.times > 1 && `, ${p.times} פעמים`}
                           <small>{p.description}</small>
                         </span>
                         <span className="line-price"><bdi>{shekels(-p.saving)}</bdi></span>

@@ -3,7 +3,8 @@ using ZolKan.Core;
 
 namespace ZolKan.Api;
 
-public record StoreDto(int Id, string Chain, string Name, string? Address, DateTimeOffset? PricesAsOf, DateTimeOffset? PromosAsOf);
+/// <param name="ClubName">What gives access to the chain's club prices, if anything does.</param>
+public record StoreDto(int Id, string ChainId, string Chain, string? ClubName, string Name, string? Address, DateTimeOffset? PricesAsOf, DateTimeOffset? PromosAsOf);
 public record ProductDto(string Barcode, string Name, string? Manufacturer, string? ImageUrl, int Chains, decimal MinPrice, decimal MaxPrice);
 
 /// <param name="Corrected">The spelling searched as well, when what was typed found next to nothing.</param>
@@ -18,7 +19,7 @@ public static class CatalogEndpoints
 
         api.MapGet("/stores", (ZolKanDb db) => db.Stores
             .OrderBy(s => s.Chain.Name).ThenBy(s => s.Name)
-            .Select(s => new StoreDto(s.Id, s.Chain.Name, s.Name, s.Address, s.PricesAsOf, s.PromosAsOf))
+            .Select(s => new StoreDto(s.Id, s.ChainId, s.Chain.Name, s.Chain.ClubName, s.Name, s.Address, s.PricesAsOf, s.PromosAsOf))
             .ToListAsync());
 
         api.MapGet("/products", async (string? q, ZolKanDb db) =>

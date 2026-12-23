@@ -110,36 +110,40 @@ public class FeedTests
     [InlineData("victory", 3, 16.9)]
     public void Reads_each_chains_real_promotions(string chain, int quantity, decimal amount)
     {
-        var pasta = FeedReader.ReadPromos(FixtureSource.PathOf($"{chain}-promos.xml.gz")).Items.Where(p => p.Barcode == "7290000060217").ToList();
+        var pasta = FeedReader.ReadPromos(FixtureSource.PathOf($"{chain}-promos.xml.gz"), null).Items.Where(p => p.Barcode == "7290000060217").ToList();
         pasta.ShouldHaveSingleItem(); // Shufersal lists five coupons for it too
         (pasta[0].Quantity, pasta[0].Amount, pasta[0].MaxUses).ShouldBe((quantity, amount, null));
         pasta[0].EndsAt.ShouldBe(new DateTimeOffset(2099, 1, 1, 21, 59, 0, TimeSpan.Zero));
     }
 
     [Fact]
-    public void Leaves_out_club_and_coupon_promotions()
+    public void Leaves_out_coupons_and_gifts_even_for_club_members()
     {
-        var feed = FeedReader.ReadPromos(FixtureSource.PathOf("tivtaam-promos.xml.gz"));
+        var feed = FeedReader.ReadPromos(FixtureSource.PathOf("tivtaam-promos.xml.gz"), "1");
         feed.RowsRead.ShouldBe(10);
         feed.Items.ShouldBeEmpty();
     }
 
     [Theory]
-    [InlineData("", 1)]
-    [InlineData("<Remarks>ימי שלישי</Remarks>", 0)]
-    [InlineData("<PromotionDays>1,2</PromotionDays>", 0)]
-    [InlineData("<RedemptionLimit>0.5</RedemptionLimit>", 0)]
-    public void Leaves_out_conditional_promotions(string extra, int kept)
+    [InlineData("0 - כלל הלקוחות", "2 ב 10", "", "open")]
+    [InlineData("0", "2 ב 10", "<Remarks>ימי שלישי</Remarks>", null)]
+    [InlineData("0", "2 ב 10", "<PromotionDays>1,2</PromotionDays>", null)]
+    [InlineData("0", "2 ב 10", "<RedemptionLimit>0.5</RedemptionLimit>", null)]
+    [InlineData("0", "2 ב 10 מועדון", "", null)] // says club, but not which
+    [InlineData("1 - המועדון החדש", "2 ב 10 מועדון", "", "club")]
+    [InlineData("1 - המועדון החדש", "קופון אישי", "", null)]
+    [InlineData("2 - מועדון עובדים", "2 ב 10", "", null)] // someone else's club
+    public void Keeps_open_and_club_promotions_without_conditions(string club, string description, string extra, string? kept)
     {
         var path = Path.GetTempFileName();
         File.WriteAllText(path, $"""
-            <Root><ChainID>1</ChainID><StoreID>2</StoreID><Promotions><Promotion><PromotionID>1</PromotionID><PromotionDescription>x</PromotionDescription>
+            <Root><ChainID>1</ChainID><StoreID>2</StoreID><Promotions><Promotion><PromotionID>1</PromotionID><PromotionDescription>{description}</PromotionDescription>
             <PromotionStartDateTime>2026-01-01T00:00:00</PromotionStartDateTime><PromotionEndDateTime>2027-01-01T00:00:00</PromotionEndDateTime>
-            <ClubID>0</ClubID><AdditionalIsCoupon>0</AdditionalIsCoupon>{extra}<Groups><Group><PromotionItems><PromotionItem>
+            <ClubID>{club}</ClubID><AdditionalIsCoupon>0</AdditionalIsCoupon>{extra}<Groups><Group><PromotionItems><PromotionItem>
             <ItemCode>7290000041445</ItemCode><ItemType>1</ItemType><RewardType>3</RewardType><MinQty>1</MinQty><DiscountedPrice>5</DiscountedPrice>
             </PromotionItem></PromotionItems></Group></Groups></Promotion></Promotions></Root>
             """);
-        try { FeedReader.ReadPromos(path).Items.Count.ShouldBe(kept); }
+        try { FeedReader.ReadPromos(path, "1").Items.Select(i => i.ClubOnly ? "club" : "open").SingleOrDefault().ShouldBe(kept); }
         finally { File.Delete(path); }
     }
 

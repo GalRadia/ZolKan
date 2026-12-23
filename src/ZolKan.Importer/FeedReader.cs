@@ -14,8 +14,8 @@ public record StoreFeed(string ChainId, List<FeedStore> Stores);
 /// <param name="Rejected">Malformed items. Produce and shop-only codes are left out without counting here.</param>
 public record PriceFeed(string ChainId, string StoreCode, List<FeedPrice> Prices, int RowsRead, int Rejected);
 
-public record FeedPromo(string Code, string Description, int Quantity, decimal Amount, int? MaxUses, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Barcode);
-/// <param name="RowsRead">Every promotion in the file. Most are left out: clubs, coupons, minimum purchases.</param>
+public record FeedPromo(string Code, string Description, int Quantity, decimal Amount, int? MaxUses, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool ClubOnly, string Barcode);
+/// <param name="RowsRead">Every promotion in the file. Many are left out: other clubs, coupons, minimum purchases.</param>
 public record PromoFeed(string ChainId, string StoreCode, List<FeedPromo> Items, int RowsRead);
 
 /// <summary>Reads the official XML files. Chains vary the packing, the text encoding and the case of tag names.</summary>
@@ -67,10 +67,11 @@ public static partial class FeedReader
     }
 
     /// <summary>
-    /// Keeps only "N units for X shekels" promotions that any customer gets at the till, one row per product.
+    /// Keeps only "N units for X shekels" promotions that apply by themselves at the till, one row per product.
+    /// They are open to everyone or to the club numbered <paramref name="clubId"/>, and marked accordingly.
     /// Anything conditional is left out, so a total is never lower than what the shopper will pay.
     /// </summary>
-    public static PromoFeed ReadPromos(string path)
+    public static PromoFeed ReadPromos(string path, string? clubId)
     {
         var items = new List<FeedPromo>();
         var read = 0;
@@ -78,7 +79,10 @@ public static partial class FeedReader
         {
             read++;
             if (Text(e, "PromotionID") is not { } code || Text(e, "PromotionDescription") is not { } description) return;
-            if (Text(e, "ClubID")?.Split(' ')[0] != "0" || Text(e, "AdditionalIsCoupon") != "0" || Conditional().IsMatch(description)) return;
+            var club = Text(e, "ClubID")?.Split(' ')[0]; // "1 - club name", or several joined with &
+            var clubOnly = club != "0";
+            if (club is null || clubOnly && club != clubId || !clubOnly && ClubWords().IsMatch(description)) return;
+            if (Text(e, "AdditionalIsCoupon") != "0" || Conditional().IsMatch(description)) return;
             string[] conditions = ["AdditionalRestrictions", "Remarks", "PromotionDays", "PromotionStartHour", "PromotionEndHour"];
             if (conditions.Any(c => Text(e, c) is not null)) return;
             if (!Time(e, "PromotionStartDateTime", out var starts) || !Time(e, "PromotionEndDateTime", out var ends)) return;
@@ -98,15 +102,18 @@ public static partial class FeedReader
                 if (Barcode.Normalize(Text(item, "ItemCode")) is not { } barcode) continue;
 
                 var maxUses = limit > 0 ? (int)limit : Number(item, "MaxQty") is { } max and > 0 ? (int)(max / quantity) : (int?)null;
-                items.Add(new(code, description, (int)quantity, decimal.Round(amount, 2), maxUses, starts, ends, barcode));
+                items.Add(new(code, description, (int)quantity, decimal.Round(amount, 2), maxUses, starts, ends, clubOnly, barcode));
             }
         });
         return new(header["chainid"], RemoteFile.TrimCode(header["storeid"]), items, read);
     }
 
     // Some chains mark coupons and club deals only in the text.
-    [GeneratedRegex("קופון|שובר|פיצוי|תו זהב|מועדון|ח\"ע|אשראי|אישי|עובד|משלוח|מנוי")]
+    [GeneratedRegex("קופון|שובר|פיצוי|תו זהב|ח\"ע|אישי|עובד|משלוח|מנוי")]
     private static partial Regex Conditional();
+
+    [GeneratedRegex("מועדון|אשראי")]
+    private static partial Regex ClubWords();
 
     private static decimal? Number(XElement record, string name) =>
         decimal.TryParse(Text(record, name), NumberStyles.Number, CultureInfo.InvariantCulture, out var value) ? value : null;
