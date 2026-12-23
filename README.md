@@ -4,6 +4,8 @@ Build a shopping list and see which supermarket in Bat Yam is cheapest **for the
 for one product. Israeli law requires the large chains to publish every price, every day. ZolKan
 imports those files and compares them.
 
+**Live site:** https://zolkan-118344583764.europe-west3.run.app
+
 ![A basket compared across six stores](docs/screenshot.jpg)
 
 The interface is in Hebrew. A basket needs no account: it has one link for viewing and another for editing.
@@ -73,6 +75,20 @@ trimmed copies of real feeds, including one that is cut off halfway.
 
 The `Dockerfile` builds one image for both jobs. It serves the site by default, and
 `docker run ... zolkan importer/ZolKan.Importer.dll` runs the import.
+
+## Deploy
+
+The live site runs on Google Cloud Run with a Neon database, both in Frankfurt. GitHub Actions applies
+new migrations and imports prices every morning (`.github/workflows/import.yml`).
+
+```bash
+IMAGE=europe-west3-docker.pkg.dev/zolkan-app/app/zolkan:$(git rev-parse --short HEAD)
+docker build -t $IMAGE . && docker push $IMAGE
+gcloud run services update zolkan --project zolkan-app --region europe-west3 --image $IMAGE
+```
+
+If a change adds a migration, run the import workflow before updating the site. If the database
+address changes, run `scripts/set-database.ps1`, then update the site again so it reads the new one.
 
 ## Limits
 
