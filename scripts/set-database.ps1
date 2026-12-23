@@ -1,4 +1,4 @@
-# Stores the live database's address where the site and the daily import read it.
+# Stores the live database's address where the site, the import and the migrations read it.
 # Paste the postgresql:// address from Neon when asked. It is not shown or written to disk.
 param([securestring]$Address = (Read-Host "Neon connection string (postgresql://...)" -AsSecureString), [switch]$CheckOnly)
 $ErrorActionPreference = "Stop"

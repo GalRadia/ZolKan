@@ -1,17 +1,11 @@
-# Applies new migrations, then loads the day's prices into the live database.
-name: Daily import
-on:
-  schedule:
-    - cron: "17 4 * * *" # 06:17 or 07:17 in Israel, after the chains publish overnight
-  workflow_dispatch:
+# Applies new migrations to the live database. Run it before deploying a version that adds one.
+name: Migrate live database
+on: workflow_dispatch
 permissions:
   contents: read
-concurrency: import
 jobs:
-  import:
-    if: vars.IMPORT_ENABLED == 'true'
+  migrate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     env:
       ConnectionStrings__Db: ${{ secrets.DATABASE_URL }}
     steps:
@@ -21,4 +15,3 @@ jobs:
       - run: dotnet tool install -g dotnet-ef --version 10.0.11
       - run: dotnet build
       - run: dotnet ef database update --no-build --project src/ZolKan.Api
-      - run: dotnet run --no-build --project src/ZolKan.Importer

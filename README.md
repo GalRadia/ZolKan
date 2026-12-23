@@ -77,17 +77,19 @@ The `Dockerfile` builds one image for both jobs. It serves the site by default, 
 
 ## Deploy
 
-The live site runs on Google Cloud Run with a Neon database, both in Frankfurt. GitHub Actions applies
-new migrations and imports prices every morning (`.github/workflows/import.yml`).
+The site runs on Google Cloud Run in Frankfurt, next to its Neon database. The import runs every
+morning at 06:17 as a Cloud Run job in Tel Aviv, because Victory's site does not answer GitHub's
+servers. A GitHub workflow checks each day that the live prices are fresh.
 
 ```bash
 IMAGE=europe-west3-docker.pkg.dev/zolkan-app/app/zolkan:$(git rev-parse --short HEAD)
 docker build -t $IMAGE . && docker push $IMAGE
+gcloud run jobs update import --project zolkan-app --region me-west1 --image $IMAGE
 gcloud run services update zolkan --project zolkan-app --region europe-west3 --image $IMAGE
 ```
 
-If a change adds a migration, run the import workflow before updating the site. If the database
-address changes, run `scripts/set-database.ps1`, then update the site again so it reads the new one.
+If a change adds a migration, run the "Migrate live database" workflow first. If the database address
+changes, run `scripts/set-database.ps1`, then update the site again so it reads the new one.
 
 ## Limits
 

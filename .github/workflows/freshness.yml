@@ -1,0 +1,15 @@
+# Fails, and so sends an email, when a store on the live site has had no new prices for two days.
+name: Price freshness
+on:
+  schedule:
+    - cron: "43 6 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sSf --retry 3 https://zolkan-118344583764.europe-west3.run.app/api/stores > stores.json
+          jq -r '.[] | "\(.pricesAsOf)  \(.chain) \(.name)"' stores.json
+          jq -e 'length > 0 and all(.[]; .pricesAsOf != null and (.pricesAsOf[:19] + "Z" | fromdate) > now - 172800)' stores.json
