@@ -10,7 +10,8 @@ namespace ZolKan.Api;
 public record BasketCreatedDto(string Id, string EditToken);
 public record BasketItemDto(string Barcode, string Name, string? Manufacturer, int Quantity);
 public record QuantityDto(int Quantity);
-public record ComparisonDto(StoreDto Store, int Rank, decimal Total, IReadOnlyList<string> Missing);
+/// <param name="Prices">The price of one unit, by barcode, for the items this store sells.</param>
+public record ComparisonDto(StoreDto Store, int Rank, decimal Total, IReadOnlyList<string> Missing, IReadOnlyDictionary<string, decimal> Prices);
 
 public static class BasketEndpoints
 {
@@ -58,8 +59,10 @@ public static class BasketEndpoints
         var prices = await db.Prices.Where(p => barcodes.Contains(p.Barcode))
             .Select(p => new StorePrice(p.StoreId, p.Barcode, p.Amount)).ToListAsync();
 
+        var byStore = prices.ToLookup(p => p.StoreId);
         return Results.Ok(BasketComparer.Compare(lines, stores.Keys, prices)
-            .Select(t => new ComparisonDto(stores[t.StoreId], t.Rank, t.Total, t.Missing)));
+            .Select(t => new ComparisonDto(stores[t.StoreId], t.Rank, t.Total, t.Missing,
+                byStore[t.StoreId].ToDictionary(p => p.Barcode, p => p.Amount))));
     }
 
     private static async Task<IResult> PutItemAsync(string id, string barcode, QuantityDto body,

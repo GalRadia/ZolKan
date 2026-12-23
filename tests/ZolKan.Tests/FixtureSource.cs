@@ -14,6 +14,7 @@ public class FixtureSource(string chainId, string name, string storeCode) : IPri
     public static FixtureSource Shufersal() => new("7290027600007", "shufersal", "124");
     public static FixtureSource Yochananof() => new("7290803800003", "yochananof", "029");
     public static FixtureSource TivTaam() => new("7290873255550", "tivtaam", "006");
+    public static FixtureSource Victory() => new("7290696200003", "victory", "076");
 
     public Task<RemoteFile?> FindStoresFileAsync(CancellationToken ct) => StoresFail
         ? throw new HttpRequestException("The site is down.")

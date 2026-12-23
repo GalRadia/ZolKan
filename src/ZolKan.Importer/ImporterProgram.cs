@@ -16,6 +16,7 @@ IPriceSource[] sources =
     new ShufersalSource(NewClient()),
     new CerberusSource(NewClient(), "7290803800003", "יוחננוף", "yohananof"),
     new CerberusSource(NewClient(), "7290873255550", "טיב טעם", "TivTaam"),
+    new LaibSource(NewClient(), "7290696200003", "ויקטורי"),
 ];
 
 await using var db = NpgsqlDataSource.Create(connectionString);

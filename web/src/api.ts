@@ -3,7 +3,7 @@ import type { BasketRef } from './basketLink'
 export type Product = { barcode: string; name: string; manufacturer: string | null; chains: number; minPrice: number; maxPrice: number }
 export type BasketItem = { barcode: string; name: string; manufacturer: string | null; quantity: number }
 export type Store = { id: number; chain: string; name: string; address: string | null; pricesAsOf: string }
-export type StoreTotal = { store: Store; rank: number; total: number; missing: string[] }
+export type StoreTotal = { store: Store; rank: number; total: number; missing: string[]; prices: Record<string, number> }
 
 export class ApiError extends Error {
   constructor(readonly status: number) {

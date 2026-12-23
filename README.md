@@ -6,7 +6,7 @@ imports those files and compares them.
 
 **Live site:** https://zolkan-118344583764.europe-west3.run.app
 
-![A basket compared across six stores](docs/screenshot.jpg)
+![A basket compared across the stores](docs/screenshot.jpg)
 
 The interface is in Hebrew. A basket needs no account: it has one link for viewing and another for editing.
 
@@ -14,8 +14,8 @@ The interface is in Hebrew. A basket needs no account: it has one link for viewi
 
 ```
 Shufersal's site ──┐
-                   ├─> Importer ──> PostgreSQL ──> API ──> web app
-Cerberus portal ───┘   (daily job)
+Cerberus portal ───┼─> Importer ──> PostgreSQL ──> API ──> web app
+Laib catalog ──────┘   (daily job)
 ```
 
 | Part | What it does |
@@ -41,15 +41,14 @@ Cerberus portal ───┘   (daily job)
 
 ## Measured
 
-On one development PC, with the files of 23 December 2026 for 6 stores in 3 chains:
+On one development PC, with the files of 23 December 2026 for 7 stores in 4 chains:
 
 | | |
 |---|---|
-| Rows read | 50,390 |
-| Prices kept | 47,281 for 26,991 products |
-| Products sold by all three chains | 2,955 |
-| Full import, including downloads | 21 seconds |
-| Database size | 33 MB |
+| Rows read | 60,016 |
+| Prices kept | 55,819 for 29,151 products |
+| Products sold by all four chains | 2,324 |
+| Full import with downloads, for the first 6 stores | 21 seconds |
 | Name lookup, before and after making Postgres use the trigram index | 37 ms, 0.07 ms |
 
 ## Run it

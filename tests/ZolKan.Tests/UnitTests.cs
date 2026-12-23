@@ -53,6 +53,7 @@ public class FeedTests
     [InlineData("shufersal", "124")]
     [InlineData("yochananof", "29")]
     [InlineData("tivtaam", "6")]
+    [InlineData("victory", "76")]
     public void Reads_each_chains_real_files(string chain, string storeCode)
     {
         var stores = FeedReader.ReadStores(FixtureSource.PathOf($"{chain}-stores.xml")).Stores;
@@ -95,6 +96,15 @@ public class FeedTests
             .ShouldBe(new DateTimeOffset(2026, 12, 22, 22, 40, 32, TimeSpan.Zero));
         new RemoteFile("PriceFull7290803800003-000-029-20260701-120000.gz", url).PublishedAt
             .ShouldBe(new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero)); // summer time
+    }
+
+    [Fact]
+    public void Victory_listing_becomes_download_links()
+    {
+        var file = LaibSource.ParseListing(
+            """[{"branchNumber":76,"fileName":"PriceFull7290696200003-001-076-20261223-052505.gz","fileType":"pricefull"}]""", "7290696200003").Single();
+        file.StoreCode.ShouldBe("76");
+        file.Url.AbsoluteUri.ShouldBe("https://laibcatalog.co.il/webapi/7290696200003/PriceFull7290696200003-001-076-20261223-052505.gz");
     }
 
     [Fact]

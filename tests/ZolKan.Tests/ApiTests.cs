@@ -69,6 +69,8 @@ public class ApiTests : IClassFixture<ApiTests.Server>
         var result = (await _http.GetFromJsonAsync<List<ComparisonDto>>($"/api/baskets/{basket.Id}/comparison"))!;
         result.Select(r => (r.Store.Chain, r.Rank, r.Total)).ShouldBe([("shufersal", 1, 21.80m), ("tivtaam", 2, 29.10m), ("yochananof", 3, 12.20m)]);
         result[2].Missing.ShouldBe(["0010900302814"]);
+        result[0].Prices.ShouldBe(new Dictionary<string, decimal> { [Cottage] = 5.90m, ["0010900302814"] = 10.00m }, ignoreOrder: true); // per unit
+        result[2].Prices.Keys.ShouldBe([Cottage]);
     }
 
     [Fact]

@@ -224,7 +224,6 @@ function Share({ basket }: { basket: BasketRef }) {
 }
 
 function Shelf({ totals, items }: { totals: StoreTotal[]; items: BasketItem[] }) {
-  const names = new Map(items.map((i) => [i.barcode, i.name]))
   return (
     <section className="shelf" aria-labelledby="shelf-title">
       <h2 id="shelf-title">כמה זה עולה בכל סופר</h2>
@@ -232,27 +231,49 @@ function Shelf({ totals, items }: { totals: StoreTotal[]; items: BasketItem[] })
         <p className="note">מחיר הסל בכל סופר יופיע כאן.</p>
       ) : (
         <ol className="tags">
-          {totals.map(({ store, rank, total, missing }) => (
+          {totals.map(({ store, rank, total, missing, prices }) => (
             <li key={store.id} className={rank === 1 && missing.length === 0 ? 'tag best' : 'tag'}>
-              <div>
-                <h3>{store.chain}</h3>
-                <p>{store.name}</p>
-                {missing.length > 0 ? (
-                  <details>
-                    <summary>{missing.length === items.length ? 'אף מוצר מהסל לא נמכר כאן' : missing.length === 1 ? 'חסר מוצר אחד' : `חסרים ${missing.length} מוצרים`}</summary>
-                    <ul>{missing.map((b) => <li key={b}>{names.get(b) ?? b}</li>)}</ul>
-                  </details>
-                ) : (
-                  rank === 1 && <p className="verdict">הסל המלא הכי זול</p>
-                )}
-                <small>מחירים מ־{when(store.pricesAsOf)}</small>
+              <div className="tag-head">
+                <div>
+                  <h3>{store.chain}</h3>
+                  <p>{store.name}</p>
+                  {missing.length > 0 && (
+                    <p className="missing">{missing.length === items.length ? 'אף מוצר מהסל לא נמכר כאן' : missing.length === 1 ? 'חסר מוצר אחד' : `חסרים ${missing.length} מוצרים`}</p>
+                  )}
+                  {rank === 1 && missing.length === 0 && <p className="verdict">הסל המלא הכי זול</p>}
+                  <small>מחירים מ־{when(store.pricesAsOf)}</small>
+                </div>
+                {missing.length < items.length && <Price amount={total} />}
               </div>
-              {missing.length < items.length && <Price amount={total} />}
+              {missing.length < items.length && (
+                <details>
+                  <summary>מחיר של כל מוצר</summary>
+                  <ul className="lines">
+                    {items.map((item) => <Line key={item.barcode} item={item} price={prices[item.barcode]} />)}
+                  </ul>
+                </details>
+              )}
             </li>
           ))}
         </ol>
       )}
     </section>
+  )
+}
+
+function Line({ item, price }: { item: BasketItem; price: number | undefined }) {
+  return (
+    <li>
+      <span className="name">{item.name}</span>
+      {price === undefined ? (
+        <span className="missing">לא נמכר כאן</span>
+      ) : (
+        <span className="line-price">
+          <bdi>{shekels(price * item.quantity)}</bdi>
+          {item.quantity > 1 && <small>{item.quantity} יח׳, <bdi>{shekels(price)}</bdi> ליחידה</small>}
+        </span>
+      )}
+    </li>
   )
 }
 
