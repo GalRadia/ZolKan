@@ -11,9 +11,9 @@ jobs:
     services:
       db:
         image: postgres:17
-        env: { POSTGRES_USER: salzol, POSTGRES_PASSWORD: salzol_dev_password }
+        env: { POSTGRES_USER: zolkan, POSTGRES_PASSWORD: zolkan_dev_password }
         ports: ["5434:5432"]
-        options: --health-cmd "pg_isready -U salzol" --health-interval 2s --health-retries 20
+        options: --health-cmd "pg_isready -U zolkan" --health-interval 2s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

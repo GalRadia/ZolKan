@@ -23,7 +23,7 @@ export function App() {
   return (
     <>
       <header>
-        <h1>סלזול</h1>
+        <h1>זול כאן</h1>
         <p>איפה בבת ים כל הסל עולה הכי פחות</p>
       </header>
       {/* The key resets the page when another basket's link is opened. */}

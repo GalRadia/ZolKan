@@ -11,7 +11,7 @@ export function makeLink(basket: BasketRef, origin: string): string {
   return `${origin}/#/basket/${basket.id}${basket.editToken ? `/${basket.editToken}` : ''}`
 }
 
-const KEY = 'salzol.basket'
+const KEY = 'zolkan.basket'
 
 export function loadOwn(): BasketRef | null {
   try {

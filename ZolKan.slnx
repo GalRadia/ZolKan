@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ZolKan.Api/ZolKan.Api.csproj" />
+    <Project Path="src/ZolKan.Core/ZolKan.Core.csproj" />
+    <Project Path="src/ZolKan.Importer/ZolKan.Importer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ZolKan.Tests/ZolKan.Tests.csproj" />
+  </Folder>
+</Solution>

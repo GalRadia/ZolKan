@@ -1,7 +1,7 @@
-# SalZol (סלזול)
+# ZolKan (זול כאן)
 
 Build a shopping list and see which supermarket in Bat Yam is cheapest **for the whole basket**, not
-for one product. Israeli law requires the large chains to publish every price, every day. SalZol
+for one product. Israeli law requires the large chains to publish every price, every day. ZolKan
 imports those files and compares them.
 
 ![A basket compared across six stores](docs/screenshot.jpg)
@@ -18,9 +18,9 @@ Cerberus portal ───┘   (daily job)
 
 | Part | What it does |
 |---|---|
-| `src/SalZol.Importer` | Downloads, checks and loads the price files. One adapter per website layout. |
-| `src/SalZol.Core` | Entities, barcode rules and the basket comparison. |
-| `src/SalZol.Api` | ASP.NET Core 10 minimal API. Also serves the built web app. |
+| `src/ZolKan.Importer` | Downloads, checks and loads the price files. One adapter per website layout. |
+| `src/ZolKan.Core` | Entities, barcode rules and the basket comparison. |
+| `src/ZolKan.Api` | ASP.NET Core 10 minimal API. Also serves the built web app. |
 | `web` | React 19 and TypeScript, with plain CSS. |
 
 ## Decisions worth knowing
@@ -56,14 +56,14 @@ You need .NET 10, Node 22 with pnpm, and Docker.
 
 ```bash
 docker compose up -d --wait
-export ConnectionStrings__Db="Host=127.0.0.1;Port=5434;Database=salzol;Username=salzol;Password=salzol_dev_password"
+export ConnectionStrings__Db="Host=127.0.0.1;Port=5434;Database=zolkan;Username=zolkan;Password=zolkan_dev_password"
 # PowerShell: $env:ConnectionStrings__Db = "..."
 
 dotnet tool install -g dotnet-ef
 dotnet build
-dotnet ef database update --project src/SalZol.Api
-dotnet run --project src/SalZol.Importer         # downloads today's real prices
-dotnet run --project src/SalZol.Api --launch-profile http
+dotnet ef database update --project src/ZolKan.Api
+dotnet run --project src/ZolKan.Importer         # downloads today's real prices
+dotnet run --project src/ZolKan.Api --launch-profile http
 
 cd web && pnpm install && pnpm dev               # http://localhost:5190
 ```
@@ -72,7 +72,7 @@ Tests: `dotnet test` (needs the database running) and `pnpm test` in `web`. The 
 trimmed copies of real feeds, including one that is cut off halfway.
 
 The `Dockerfile` builds one image for both jobs. It serves the site by default, and
-`docker run ... salzol importer/SalZol.Importer.dll` runs the import.
+`docker run ... zolkan importer/ZolKan.Importer.dll` runs the import.
 
 ## Limits
 
