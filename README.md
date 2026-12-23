@@ -60,6 +60,7 @@ export ConnectionStrings__Db="Host=127.0.0.1;Port=5434;Database=salzol;Username=
 # PowerShell: $env:ConnectionStrings__Db = "..."
 
 dotnet tool install -g dotnet-ef
+dotnet build
 dotnet ef database update --project src/SalZol.Api
 dotnet run --project src/SalZol.Importer         # downloads today's real prices
 dotnet run --project src/SalZol.Api --launch-profile http

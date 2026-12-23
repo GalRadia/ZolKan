@@ -21,5 +21,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
       - run: dotnet tool install -g dotnet-ef --version 10.0.11
-      - run: dotnet ef database update --project src/SalZol.Api
-      - run: dotnet run --project src/SalZol.Importer
+      - run: dotnet build
+      - run: dotnet ef database update --no-build --project src/SalZol.Api
+      - run: dotnet run --no-build --project src/SalZol.Importer
